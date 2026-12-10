@@ -1,0 +1,22 @@
+schema-version: 1
+spawn:
+  enabled: true
+  cost: '0c'
+  warmup-seconds: 2
+  cooldown-seconds: 15
+  cancel-on-move: true
+  cancel-on-damage: true
+  cross-dimension: true
+  safe-destination: true
+player:
+  enabled: true
+  cost: '0c'
+  here-cost: '0c'
+  warmup-seconds: 3
+  cooldown-seconds: 30
+  cancel-on-move: true
+  cancel-on-damage: true
+  cross-dimension: true
+  safe-destination: true
+  request-expiration-seconds: 60
+  request-interval-seconds: 5

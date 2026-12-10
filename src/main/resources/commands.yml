@@ -1,0 +1,21 @@
+schema-version: 1
+# Each command accepts enabled, aliases, and a subcommands map of booleans.
+rokeycore: {aliases: [rcore]}
+balance: {aliases: [bal, money]}
+baltop: {aliases: [balancetop]}
+pay: {}
+paytoggle: {}
+transactionhistory: {aliases: [transactions, history]}
+economystats: {aliases: [ecostats]}
+wallet: {}
+eco: {aliases: [economy]}
+spawn: {}
+setspawn: {}
+tpa: {aliases: [tpask]}
+tpahere: {}
+tpaccept: {aliases: [tpyes]}
+tpdeny: {aliases: [tpno]}
+tpcancel: {}
+tptoggle: {}
+merchant: {aliases: [merchants]}
+spawnprotection: {}

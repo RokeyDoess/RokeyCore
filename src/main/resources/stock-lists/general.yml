@@ -1,0 +1,18 @@
+# Demonstration stock. Edit prices and quantities for the local economy.
+enabled: true
+offers:
+  sand:
+    material: SAND
+    quantity: 16
+    price: '12s50c'
+    stock: 128
+  cherry_sapling:
+    material: CHERRY_SAPLING
+    quantity: 4
+    price: '25s'
+    stock: 32
+  sea_lantern:
+    material: SEA_LANTERN
+    quantity: 8
+    price: '40s'
+    stock: 64

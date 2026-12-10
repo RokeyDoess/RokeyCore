@@ -1,0 +1,12 @@
+schema-version: 1
+radius: 32
+shape: circle
+hostile-spawning: true
+hostile-targeting: true
+hostile-damage: true
+pvp: true
+indirect-pvp: true
+explosion-blocks: true
+explosion-entities: true
+# Reasons excluded from hostile spawn blocking. Use Bukkit CreatureSpawnEvent.SpawnReason names.
+allowed-hostile-spawn-reasons: []

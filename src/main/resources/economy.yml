@@ -1,0 +1,18 @@
+schema-version: 1
+# Amounts may use denominations or numeric silver.
+starting-balance: '0c'
+maximum-balance: '10000g'
+maximum-payment: '100g'
+allow-offline-payments: true
+# A zero interval disables scheduled snapshots. Manual snapshots are retained separately.
+backup-interval-minutes: 1440
+backup-retention: 7
+# Statistics use calendar boundaries in this IANA time zone.
+statistics-zone: UTC
+currency:
+  singular: silver
+  plural: silver
+  show-zero: false
+  gold: {abbreviation: g, color: '#FFAA00'}
+  silver: {abbreviation: s, color: '#AAAAAA'}
+  copper: {abbreviation: c, color: '#C87845'}

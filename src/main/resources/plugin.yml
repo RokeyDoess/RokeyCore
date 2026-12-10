@@ -1,0 +1,7 @@
+name: RokeyCore
+version: '${project.version}'
+main: io.github.rokeydoess.rokeycore.RokeyCore
+api-version: '26.3'
+description: Modular economy and survival utilities for Paper.
+softdepend: [Vault]
+loadbefore: [QuickShop-Hikari, JustJobs, Essentials]

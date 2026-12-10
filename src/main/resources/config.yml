@@ -1,0 +1,6 @@
+schema-version: 1
+modules:
+  economy: true
+  teleportation: true
+  merchants: true
+  spawn-protection: true
