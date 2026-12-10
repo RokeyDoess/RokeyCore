@@ -8,16 +8,16 @@ Paper 26.3 build 214 ran on Java 25 with Vault 1.7.3-b131, QuickShop-Hikari 6.3.
 
 | Area | Observed behavior |
 |---|---|
-| Economy and permissions | Vault selected RokeyCore. Two online players transferred 25s 50c, toggled receipt, and viewed wallet history. LuckPerms denied a namespaced payment when its permission was removed. SQLite reconciled the recorded balances. |
+| Economy and permissions | Vault selected RokeyCore. Two online players transferred 25s 50c, toggled receipt, and viewed wallet history. LuckPerms denied a namespaced payment when its permission was removed. SQLite reconciled the recorded balances and reported opening circulation. Reload rejected an alias collision and preserved the active balance command. |
 | Travel | Spawn, normal requests, and reverse requests completed with fees of 5c, 25c, and 10c. The requester paid each fee. Moving during the warmup cancelled travel without retaining the 5c fee. |
 | Wandering merchants | A 16-item sand offer opened in-game. A shift-click delivered 64 sand and debited exactly 50s. Test the two-viewer, restart, rare metadata, and interrupted-delivery scenarios below before production. |
 | Spawn protection | A hostile spawn inside the radius was blocked. A hostile spawn outside and a passive spawn inside succeeded. The remaining damage-source and explosion cases are in the administrator sequence. |
-| QuickShop-Hikari | The live Vault formatter returned all seven denomination examples in the integration guide. The shop information panel showed 25c per item. With tax disabled, a three-item sale debited 75c from the buyer and credited 75c to the owner. An insufficient-funds attempt left both balances unchanged. The debit and credit each appeared once in the ledger as unknown external movements. |
+| QuickShop-Hikari | The live Vault formatter returned all seven denomination examples in the integration guide. The shop sign and information panel showed 25c per item. With tax disabled, a three-item sale debited 75c from the buyer and credited 75c to the owner, including with the owner offline. An insufficient-funds attempt left both balances unchanged. The debit and credit each appeared once in the ledger as unknown external movements. |
 | JustJobs | Breaking diamond ore with the real JustJobs listener credited exactly 35c. Its message showed `$0.35`, and the ledger recorded a single 35c unknown external Vault deposit. |
 | Imports and storage | The EssentialsX fixture imported 12g 47s 83c exactly, rejected a true sub-copper record before applying, rejected a duplicate import, and preserved spawn orientation. The WanderingTrades example yielded one disabled offer and flagged two entries for manual conversion. SQLite produced manual snapshots. |
 | Paper 26.4 alpha | Build 58 enabled RokeyCore and Vault and passed an administrative credit and balance read. Test third-party integrations and gameplay on the production 26.4 build before upgrading. |
 
-The runtime matrix covers the configurations shown here. QuickShop taxes and offline owners, the remaining trade interfaces, administrator stock editing, interruption recovery during an actual process crash, and the rest of the event matrix need additional staging validation.
+The runtime matrix covers the configurations shown here. The taxed QuickShop purchase path, remaining trade interfaces, a whole-unit JustJobs payout, administrator stock editing, crash recovery, and the remaining event matrix need additional staging validation.
 
 ## Administrator playtest sequence
 
