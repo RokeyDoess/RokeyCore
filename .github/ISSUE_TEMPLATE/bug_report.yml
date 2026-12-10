@@ -1,0 +1,48 @@
+name: Bug report
+description: Report a reproducible problem with RokeyCore.
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: Search existing issues first. If this could be a security problem, follow the [security policy](https://github.com/RokeyDoess/RokeyCore/security/policy).
+  - type: input
+    id: plugin-version
+    attributes:
+      label: RokeyCore version
+      description: Enter the version shown on startup or in the plugin JAR name.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Server setup
+      description: Include your Paper build, Java version, Vault version if installed, and versions of any relevant integrations such as QuickShop-Hikari, JustJobs, or LuckPerms.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What happened?
+      description: Describe what you saw and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How can we reproduce it?
+      description: Include the module, commands or player actions, permissions, and any migration steps involved.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant output
+      description: Include relevant console output, a screenshot, or a short excerpt from /rokeycore status. Remove private information before sharing.
+      render: text
+  - type: textarea
+    id: settings
+    attributes:
+      label: Relevant settings
+      description: Include only the affected module settings, commands, or merchant offers. Omit balances and player records. Share a small excerpt with private details removed.
+      render: yaml

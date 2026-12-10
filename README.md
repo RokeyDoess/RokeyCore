@@ -1,5 +1,10 @@
 # RokeyCore
 
+[![Paper 26.3](https://img.shields.io/badge/Paper-26.3-21b8b6)](https://papermc.io/downloads/paper)
+[![Java 25](https://img.shields.io/badge/Java-25-orange)](https://docs.papermc.io/paper/getting-started/)
+[![Build](https://img.shields.io/github/actions/workflow/status/RokeyDoess/RokeyCore/build.yml?branch=main)](https://github.com/RokeyDoess/RokeyCore/actions/workflows/build.yml)
+[![GPLv3](https://img.shields.io/badge/License-GPLv3-blue)](LICENSE)
+
 RokeyCore is a Paper plugin with a Vault economy, spawn and player teleportation, digital wandering traders, and a spawn safety zone. Choose which modules to run in `config.yml`.
 
 ## Requirements
@@ -28,3 +33,7 @@ All balances and ledger movements are stored as integer copper. Vault exposes nu
 ## Build
 
 Run `./mvnw --batch-mode verify` on Java 25. On Windows use `mvnw.cmd --batch-mode verify`. The Maven wrapper pins Maven 3.10.1 and verifies its distribution checksum. Get the plugin from `target/RokeyCore-<version>.jar`. The GitHub workflow builds, runs the test suite, and uploads the shaded JAR and SHA-256 checksum.
+
+## Project links
+
+[Getting help](SUPPORT.md) · [Contributing](CONTRIBUTING.md) · [Community guidelines](CODE_OF_CONDUCT.md) · [Security](SECURITY.md) · [License](LICENSE)
