@@ -69,7 +69,7 @@ public final class RokeyCore extends JavaPlugin implements Listener {
             stockEditor = new StockEditor(this);
             migrations = new Migrations(this);
             commands = new CommandRouter(this);
-            for (Listener listener : List.of(this, travel, merchants, protection, economy, stockEditor))
+            for (Listener listener : List.of(this, travel, merchants, protection, stockEditor))
                 getServer().getPluginManager().registerEvents(listener, this);
             commands.register();
             ledger.apiAvailable(settings.economy());
@@ -127,9 +127,10 @@ public final class RokeyCore extends JavaPlugin implements Listener {
     }
 
     private void closeViews() {
+        if (stockEditor != null) stockEditor.closeDialogs();
         for (Player player : getServer().getOnlinePlayers()) {
             var holder = player.getOpenInventory().getTopInventory().getHolder();
-            if (holder instanceof Merchants.View || holder instanceof EconomyCommands.Wallet || holder instanceof StockEditor.EditorView)
+            if (holder instanceof Merchants.View || holder instanceof StockEditor.EditorView)
                 player.closeInventory();
         }
     }
@@ -193,7 +194,7 @@ public final class RokeyCore extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     void inventoryDrag(InventoryDragEvent event) {
         var holder = event.getView().getTopInventory().getHolder();
-        if (holder instanceof Merchants.View || holder instanceof EconomyCommands.Wallet || holder instanceof StockEditor.EditorView)
+        if (holder instanceof Merchants.View || holder instanceof StockEditor.EditorView)
             event.setCancelled(true);
     }
 

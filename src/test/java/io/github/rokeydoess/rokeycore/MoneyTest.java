@@ -2,6 +2,7 @@ package io.github.rokeydoess.rokeycore;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.math.BigDecimal;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -50,5 +51,14 @@ class MoneyTest {
         assertEquals("-1g 25s 75c", MONEY.plain(-12575));
         var all = new Money(MONEY.gold(), MONEY.silver(), MONEY.copper(), true);
         assertEquals("1g 0s 0c", all.plain(10_000));
+    }
+
+    @Test
+    void formatsFractionalCopperWithConfiguredDenominations() {
+        assertEquals("43.2c", MONEY.plain(new BigDecimal("43.200")));
+        assertEquals("1g 25s 75.6c", MONEY.plain(new BigDecimal("12575.6")));
+        assertEquals("-0.6c", MONEY.plain(new BigDecimal("-0.6")));
+        var custom = new Money(MONEY.gold(), MONEY.silver(), new Money.Unit("cp", NamedTextColor.RED), true);
+        assertEquals("0g 0s 0.6cp", custom.plain(new BigDecimal("0.6")));
     }
 }

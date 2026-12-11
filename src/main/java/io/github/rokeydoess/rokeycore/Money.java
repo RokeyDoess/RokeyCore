@@ -89,22 +89,29 @@ public record Money(Unit gold, Unit silver, Unit copper, boolean showZero) {
     public String plain(long amount) { return plain(BigInteger.valueOf(amount)); }
 
     public String plain(BigInteger amount) {
+        return plain(new BigDecimal(amount));
+    }
+
+    String plain(BigDecimal amount) {
         return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(component(amount));
     }
 
     public Component component(long amount) { return component(BigInteger.valueOf(amount)); }
 
-    public Component component(BigInteger amount) {
-        var parts = amount.abs().divideAndRemainder(BigInteger.valueOf(10_000));
-        int remainder = parts[1].intValueExact();
-        BigInteger[] values = {parts[0], BigInteger.valueOf(remainder / 100), BigInteger.valueOf(remainder % 100)};
+    public Component component(BigInteger amount) { return component(new BigDecimal(amount)); }
+
+    private Component component(BigDecimal amount) {
+        var goldParts = amount.abs().divideAndRemainder(BigDecimal.valueOf(10_000));
+        var silverParts = goldParts[1].divideAndRemainder(BigDecimal.valueOf(100));
+        BigDecimal[] values = {goldParts[0], silverParts[0], silverParts[1]};
         Unit[] units = {gold, silver, copper};
         Component result = Component.empty();
         boolean first = true;
         for (int i = 0; i < units.length; i++) {
             if (!showZero && values[i].signum() == 0 && (i != 2 || !first)) continue;
             String prefix = first ? (amount.signum() < 0 ? "-" : "") : " ";
-            result = result.append(Component.text(prefix + values[i] + units[i].abbreviation, units[i].color));
+            result = result.append(Component.text(prefix + values[i].stripTrailingZeros().toPlainString() + units[i].abbreviation,
+                    units[i].color));
             first = false;
         }
         return result;
