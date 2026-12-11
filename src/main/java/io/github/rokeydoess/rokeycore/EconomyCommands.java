@@ -61,7 +61,7 @@ final class EconomyCommands implements Listener {
             }
             case "paytoggle" -> {
                 length(args, 0, 0, "/paytoggle");
-                plugin.say(sender, ledger().togglePayments(RokeyCore.account(player(sender)))
+                plugin.notice(sender, ledger().togglePayments(RokeyCore.account(player(sender)))
                         ? "Incoming payments enabled." : "Incoming payments disabled.");
             }
             case "transactionhistory" -> {
@@ -105,12 +105,12 @@ final class EconomyCommands implements Listener {
         if (amount <= 0 || amount > plugin.settings().payment())
             throw new IllegalArgumentException("Payments must be positive and at most " + money().plain(plugin.settings().payment()) + ".");
         ledger().transfer(RokeyCore.account(sender), account, amount, online == null && plugin.settings().offlineNotifications());
-        plugin.say(sender, text("Paid " + display(account) + " ").append(money().component(amount)).append(text(".")));
+        plugin.notice(sender, text("Paid " + display(account) + " ").append(money().component(amount)).append(text(".")));
         if (online != null && plugin.settings().onlineNotifications()) notifyPayment(online, sender.getName(), amount);
     }
 
     private void notifyPayment(Player player, String sender, long amount) {
-        plugin.say(player, text(sender + " paid you ").append(money().component(amount)).append(text(".")));
+        plugin.notice(player, text(sender + " paid you ").append(money().component(amount)).append(text(".")));
     }
 
     void notifyPayments(Player player) {
@@ -147,11 +147,13 @@ final class EconomyCommands implements Listener {
 
     private void leaderboard(CommandSender sender, int page) {
         int offset = (page - 1) * PAGE;
-        plugin.async(sender, () -> ledger().leaderboard(offset, PAGE + 1), rows -> {
-            plugin.say(sender, "Wealth leaderboard • page " + page);
+        var hidden = plugin.settings().hiddenBalances();
+        plugin.async(sender, () -> ledger().leaderboard(offset, PAGE + 1, hidden), rows -> {
+            var accent = plugin.settings().accentColor();
+            plugin.notice(sender, "Top Balances - Page " + page);
             for (int i = 0; i < Math.min(PAGE, rows.size()); i++) {
                 var entry = rows.get(i);
-                sender.sendMessage(text((offset + i + 1) + ". " + display(entry.account()) + " — ")
+                sender.sendMessage(text((offset + i + 1) + ". " + display(entry.account()) + " — ", accent)
                         .append(money().component(entry.balance())));
             }
             if (rows.isEmpty()) sender.sendMessage(text("No accounts on this page."));
@@ -363,7 +365,7 @@ final class EconomyCommands implements Listener {
         if (plugin.commands().available(player, "economystats", null))
             holder.inventory.setItem(13, Merchants.button(new ItemStack(Material.PAPER), text("Economy statistics"), List.of()));
         if (plugin.commands().available(player, "baltop", null))
-            holder.inventory.setItem(15, Merchants.button(new ItemStack(Material.GOLD_INGOT), text("Wealth leaderboard"), List.of()));
+            holder.inventory.setItem(15, Merchants.button(new ItemStack(Material.GOLD_INGOT), text("Top Balances"), List.of()));
         player.openInventory(holder.inventory);
     }
 

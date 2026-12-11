@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Hide the default tax account from `/baltop` with configurable exclusions. Use a dark gray accent in the leaderboard and short notifications, and omit the default chat prefix.
+- Discover EssentialsX spawn and WanderingTrades data from their plugin folders. The import commands apply by default and support a dry run.
 - `/eco import essentials` discovers EssentialsX userdata, backs up RokeyCore, and imports new or unused zero-balance accounts. The report lists skipped accounts and invalid records.
 
 ## 0.1.0

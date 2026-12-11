@@ -175,7 +175,7 @@ final class CommandRouter {
                 case "setspawn" -> {
                     length(args, 0, 0, "/setspawn");
                     plugin.setSpawn(SpawnPoint.of(player(sender).getLocation()));
-                    plugin.say(sender, "Saved the canonical spawn.");
+                    plugin.notice(sender, "Spawn set.");
                 }
                 case "tpa", "tpahere" -> {
                     length(args, 1, 1, "/" + command + " <player>");
@@ -209,7 +209,7 @@ final class CommandRouter {
                         case "reload" -> "[module]";
                         case "resolve" -> "<id> <delivered|refund>";
                         case "importspawn" -> "[group] [dry-run|apply]";
-                        case "importtrades" -> "<list> [dry-run|apply]";
+                        case "importtrades" -> "[list] [dry-run|apply]";
                         default -> "";
                     };
                     default -> "";
@@ -265,19 +265,17 @@ final class CommandRouter {
                 else plugin.ledger().write(c -> { plugin.ledger().resolve(c, id, delivered, RokeyCore.actor(sender)); return null; });
                 plugin.say(sender, "Resolved transaction " + id + ".");
             }
-            case "importtrades" -> {
-                length(args, 1, 2, "/rokeycore importtrades <list> [dry-run|apply]");
-                if (args.length == 2 && !Set.of("dry-run", "apply").contains(args[1]))
-                    throw new IllegalArgumentException("Specify dry-run or apply.");
-                plugin.migrations().wanderingTrades(sender, args[0], args.length == 2 && args[1].equals("apply"));
-            }
-            case "importspawn" -> {
-                length(args, 0, 2, "/rokeycore importspawn [group] [dry-run|apply]");
-                String group = args.length == 0 || Set.of("dry-run", "apply").contains(args[0]) ? null : args[0];
-                String mode = args.length > (group == null ? 0 : 1) ? args[args.length - 1] : "dry-run";
-                if ((group == null && args.length > 1) || !Set.of("dry-run", "apply").contains(mode))
-                    throw new IllegalArgumentException("Use /rokeycore importspawn [group] [dry-run|apply].");
-                plugin.migrations().spawn(sender, group, mode.equals("apply"));
+            case "importspawn", "importtrades" -> {
+                boolean spawn = child.equals("importspawn");
+                String usage = "/rokeycore " + child + (spawn ? " [group]" : " [list]") + " [dry-run|apply]";
+                length(args, 0, 2, usage);
+                var modes = Set.of("dry-run", "apply");
+                String name = args.length == 0 || modes.contains(args[0]) ? null : args[0];
+                String mode = args.length > (name == null ? 0 : 1) ? args[args.length - 1] : "apply";
+                if ((name == null && args.length > 1) || !modes.contains(mode))
+                    throw new IllegalArgumentException("Usage: " + usage);
+                if (spawn) plugin.migrations().spawn(sender, name, mode.equals("apply"));
+                else plugin.migrations().wanderingTrades(sender, name, mode.equals("apply"));
             }
             default -> throw new IllegalArgumentException("Unknown administrative command.");
         }

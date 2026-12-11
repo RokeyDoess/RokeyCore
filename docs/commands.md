@@ -40,7 +40,7 @@ Known offline names and UUIDs work for existing accounts. Authorized `give` and 
 - `/merchant editor [operation]`, `preview [list]`, `inspect`, `refresh`, `restock`, `reload`, and `validate`. Target a nearby wandering trader for inspect, refresh, and restock.
 - `/rokeycore help`, `status`, `version`, `debug`, `validate`, and `reload [module]`.
 - `/rokeycore pending` and `resolve <id> <delivered|refund>` review interrupted payments.
-- `/rokeycore importspawn [group] [dry-run|apply]` and `importtrades <list> [dry-run|apply]`.
+- `/rokeycore importspawn [group] [dry-run|apply]` and `importtrades [list] [dry-run|apply]` discover the original plugin data automatically. With no list specified, `importtrades` scans the entire trade folder.
 
 Stock editor actions additionally check `rokeycore.command.merchant.editor.<action>`, default Admin. See the [action list](configuration.md#in-game-stock-editor).
 

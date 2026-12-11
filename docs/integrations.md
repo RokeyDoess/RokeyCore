@@ -28,7 +28,7 @@ QuickShop can perform several Vault calls per trade. The default basic tax rate 
 
 The inspected JustJobs source obtains Vault's economy service, creates a missing account, reads the balance around a payout and calls `depositPlayer(OfflinePlayer, double)`. It uses Vault's fractional digit count to determine payout precision. Set `economy.whole-number-payouts: false` to pay amounts such as `0.05` and `0.25` while retaining the original values of existing payouts. With whole-number payout behavior enabled, fractional earnings can remain pending according to JustJobs' rules.
 
-JustJobs renders its existing currency feedback independently. Setting its display symbol, where available, affects its own presentation. A future JustJobs update can call `Economy.format` for plain payout amounts or use RokeyCore's Java API with a stable payout ID and a `JOBS` category for attribution and idempotent retries. Current Vault payouts are recorded as unknown external deposits.
+JustJobs builds with Vault currency formatting display RokeyCore denominations in payouts, menus, and history. For example, a payout of `0.35` displays as `35c`. Older JustJobs builds and amounts smaller than one copper use JustJobs' own currency display. Vault payouts are recorded as unknown external deposits.
 
 ## LuckPerms
 

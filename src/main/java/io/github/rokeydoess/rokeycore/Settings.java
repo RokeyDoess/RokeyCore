@@ -19,7 +19,7 @@ import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
 
 record Settings(boolean economy, boolean teleportation, boolean merchants, boolean protection,
                 Money money, String singular, String plural, long start, long cap, long payment,
-                boolean offlinePayments, int backupMinutes, int backups, ZoneId zone,
+                boolean offlinePayments, int backupMinutes, int backups, ZoneId zone, List<String> hiddenBalances,
                 Teleport spawnTravel, Teleport playerTravel, long hereCost, int requestExpiry, int requestInterval,
                 MerchantStock.Catalog stock, Region region, Map<String, CommandSetting> commands,
                 Map<String, String> messages, boolean onlineNotifications, boolean offlineNotifications) {
@@ -31,6 +31,7 @@ record Settings(boolean economy, boolean teleportation, boolean merchants, boole
 
     private static final List<String> FILES = List.of("config", "economy", "teleportation", "merchants",
             "spawn-protection", "commands", "messages");
+    private static final String LEGACY_PREFIX = "<dark_gray>[<gold>RokeyCore</gold>]</dark_gray> ";
 
     static Settings load(RokeyCore plugin) throws IOException, InvalidConfigurationException {
         return load(plugin, false);
@@ -81,11 +82,13 @@ record Settings(boolean economy, boolean teleportation, boolean merchants, boole
         for (String key : messages.yaml.getKeys(true)) {
             if (messages.yaml.isString(key)) {
                 String value = messages.yaml.getString(key);
-                if (!key.equals("normal") && !key.equals("error")) MiniMessage.miniMessage().deserialize(value);
+                if (key.equals("prefix") && value.equals(LEGACY_PREFIX)) continue;
+                if (!Set.of("normal", "accent", "error").contains(key)) MiniMessage.miniMessage().deserialize(value);
                 copy.put(key, value);
             }
         }
         color(messages, "normal", "gray");
+        color(messages, "accent", "dark_gray");
         color(messages, "error", "red");
         ZoneId zone;
         try { zone = ZoneId.of(eco.string("statistics-zone", "UTC")); }
@@ -108,7 +111,7 @@ record Settings(boolean economy, boolean teleportation, boolean merchants, boole
         return new Settings(economy, teleportation, merchants, protection, money,
                 eco.string("currency.singular", "silver"), eco.string("currency.plural", "silver"), start, cap,
                 payment, eco.flag("allow-offline-payments", true), eco.integer("backup-interval-minutes", 1440, 0, 525600),
-                eco.integer("backup-retention", 7, 1, 365), zone, spawn, player, here,
+                eco.integer("backup-retention", 7, 1, 365), zone, hiddenBalances(eco), spawn, player, here,
                 travel.integer("player.request-expiration-seconds", 60, 1, 600),
                 travel.integer("player.request-interval-seconds", 5, 1, 600),
                 stock, region, commandSettings, Map.copyOf(copy),
@@ -117,12 +120,20 @@ record Settings(boolean economy, boolean teleportation, boolean merchants, boole
 
     Settings withStock(MerchantStock.Catalog replacement) {
         return new Settings(economy, teleportation, merchants, protection, money, singular, plural, start, cap,
-                payment, offlinePayments, backupMinutes, backups, zone, spawnTravel, playerTravel, hereCost,
+                payment, offlinePayments, backupMinutes, backups, zone, hiddenBalances, spawnTravel, playerTravel, hereCost,
                 requestExpiry, requestInterval, replacement, region, commands, messages, onlineNotifications, offlineNotifications);
     }
 
     TextColor normalColor() { return readColor(messages.getOrDefault("normal", "gray")); }
+    TextColor accentColor() { return readColor(messages.getOrDefault("accent", "dark_gray")); }
     TextColor errorColor() { return readColor(messages.getOrDefault("error", "red")); }
+
+    private static List<String> hiddenBalances(FileConfig eco) {
+        String key = "leaderboard.hidden-accounts";
+        List<String> accounts = eco.yaml.contains(key) ? eco.strings(key) : List.of("tax");
+        if (accounts.stream().anyMatch(String::isBlank)) throw eco.bad(key, "Use nonempty account names or UUIDs.");
+        return accounts.stream().map(String::strip).distinct().toList();
+    }
 
     private static Map<String, CommandSetting> commands(FileConfig config) {
         Map<String, CommandSetting> result = new LinkedHashMap<>();

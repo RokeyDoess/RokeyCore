@@ -1,6 +1,7 @@
 schema-version: 1
-prefix: '<dark_gray>[<gold>RokeyCore</gold>]</dark_gray> '
+prefix: ''
 normal: gray
+accent: dark_gray
 error: red
 notify-offline-recipient: false
 notify-online-recipient: true
