@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `/eco import essentials` discovers EssentialsX userdata, backs up RokeyCore, and imports new or unused zero-balance accounts. The report lists skipped accounts and invalid records.
+
 ## 0.1.0
 
 - Integer-copper SQLite economy, Vault adapter, transaction ledger, player payments, reporting, and wallet.

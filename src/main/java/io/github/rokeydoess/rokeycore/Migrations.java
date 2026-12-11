@@ -19,82 +19,119 @@ final class Migrations {
 
     Migrations(RokeyCore plugin) { this.plugin = plugin; }
 
-    void essentials(CommandSender sender, boolean apply) {
+    void essentials(CommandSender sender, boolean apply, boolean preferStaged) {
         Path root = plugin.root();
-        long maximum = plugin.settings().cap();
-        Money format = plugin.settings().money();
+        var settings = plugin.settings();
+        var ledger = plugin.ledger();
         UUID actor = RokeyCore.actor(sender);
-        plugin.background(sender, () -> {
-            Path directory = root.resolve("migration/essentials/userdata");
-            if (!Files.isDirectory(directory)) throw new IllegalArgumentException("Stage EssentialsX data in migration/essentials/userdata.");
-            var report = new StringBuilder("EssentialsX balance validation at ").append(Instant.now()).append('\n');
-            var records = new ArrayList<Ledger.Legacy>();
-            int invalid = 0;
-            int missing = 0;
-            BigInteger total = BigInteger.ZERO;
-            try (var paths = Files.list(directory)) {
-                for (Path file : paths.filter(p -> p.getFileName().toString().endsWith(".yml")).sorted().toList()) {
-                    String filename = file.getFileName().toString();
-                    try {
-                        UUID id = UUID.fromString(filename.substring(0, filename.length() - 4));
-                        if (!filename.equals(id + ".yml") || Files.isSymbolicLink(file)) throw new IllegalArgumentException("Invalid UUID filename or symbolic link.");
-                        var yaml = Settings.yaml(file);
-                        String value = balanceScalar(file);
-                        if (value == null) {
-                            report.append(id).append(" SKIP no explicit stored balance\n");
-                            missing++;
-                            continue;
-                        }
-                        long copper = Money.exactSilver(new BigDecimal(value));
-                        if (copper > maximum) throw new IllegalArgumentException("Balance exceeds the configured cap.");
-                        if (plugin.ledger().hasAccount(id)) throw new IllegalArgumentException("Existing or previously imported RokeyCore account.");
-                        String name = yaml.getString("last-account-name", "");
-                        if (!name.isEmpty() && !name.matches("[A-Za-z0-9_]{1,16}"))
-                            throw new IllegalArgumentException("Invalid last account name.");
-                        records.add(new Ledger.Legacy(new EconomyApi.Account(id, name), copper));
-                        total = total.add(BigInteger.valueOf(copper));
-                        report.append(id).append(" VALID ").append(copper).append(" copper (")
-                                .append(format.plain(copper)).append(")\n");
-                    } catch (IllegalArgumentException | IOException | InvalidConfigurationException e) {
-                        report.append(filename.replaceAll("\\p{Cntrl}", " ")).append(" INVALID ")
-                                .append(e.getMessage()).append('\n');
-                        invalid++;
-                    }
-                }
-            }
-            String summary = records.size() + " valid, " + invalid + " invalid or conflicting, " + missing
-                    + " without explicit balances. Total " + total + " copper (" + format.plain(total) + ").";
-            report.append(summary).append('\n');
-            Path target = root.resolve("exports/essentials-" + UUID.randomUUID() + ".txt");
-            Settings.save(target, report.toString());
-            if (!apply || invalid > 0 || records.isEmpty()) {
-                return "EssentialsX dry validation. " + summary + " Report: " + target.getFileName();
-            }
-            var backup = plugin.ledger().backup(root.resolve("backups/manual"), 0);
-            int count = plugin.ledger().importLegacy(records, actor);
-            long unmatched = records.stream().filter(r -> plugin.ledger().balance(r.account().id()) != r.balance()).count();
-            String result = "Imported " + count + " accounts. " + summary + " Current balance differences: " + unmatched
-                    + ". Backup: " + backup.path().getFileName() + ".";
-            Settings.save(target, report.append(result).append('\n').toString());
-            return result + " Report: " + target.getFileName();
-        });
+        if (plugin.background(sender, () -> importEssentials(root, ledger, settings.money(), settings.cap(),
+                actor, apply, preferStaged))) {
+            plugin.say(sender, apply ? "Importing EssentialsX balances…" : "Checking EssentialsX balances…");
+        }
     }
 
-    private static String balanceScalar(Path file) throws IOException {
-        // Preserve the original decimal digits, including precision a YAML double would discard.
+    static String importEssentials(Path root, Ledger ledger, Money format, long maximum, UUID actor,
+                                   boolean apply, boolean preferStaged) throws IOException {
+        Path staged = root.resolve("migration/essentials/userdata");
+        Path original = root.toAbsolutePath().getParent().resolve("Essentials/userdata");
+        Path first = preferStaged ? staged : original;
+        Path fallback = preferStaged ? original : staged;
+        Path source = Files.isDirectory(first) ? first : fallback;
+        if (!Files.isDirectory(source))
+            throw new IllegalArgumentException("EssentialsX userdata was not found in plugins/Essentials/userdata "
+                    + "or migration/essentials/userdata under RokeyCore.");
+
+        var report = new StringBuilder("EssentialsX balance import at ").append(Instant.now())
+                .append("\nSource: ").append(source).append('\n');
+        var records = new ArrayList<Ledger.Legacy>();
+        int invalid = 0;
+        int missing = 0;
+        try (var paths = Files.list(source)) {
+            for (Path file : paths.filter(path -> path.getFileName().toString().endsWith(".yml")).sorted().toList()) {
+                String filename = file.getFileName().toString();
+                try {
+                    Ledger.Legacy record = readLegacy(file);
+                    if (record == null) {
+                        report.append(filename).append(" SKIPPED: No explicit stored balance.\n");
+                        missing++;
+                    } else {
+                        records.add(record);
+                    }
+                } catch (IllegalArgumentException | IOException e) {
+                    report.append(filename.replaceAll("\\p{Cntrl}", " ")).append(" INVALID: ")
+                            .append(e.getMessage()).append('\n');
+                    invalid++;
+                }
+            }
+        }
+
+        Path target = root.resolve("exports/essentials-" + UUID.randomUUID() + ".txt");
+        List<Ledger.LegacyResult> results = ledger.previewLegacy(records, maximum);
+        Ledger.FileBackup backup = null;
+        if (apply && results.stream().anyMatch(result -> result.status().eligible())) {
+            Settings.save(target, report.toString());
+            backup = ledger.backup(root.resolve("backups/manual"), 0);
+            results = ledger.importLegacy(records, actor);
+        }
+
+        var counts = new java.util.EnumMap<Ledger.LegacyStatus, Integer>(Ledger.LegacyStatus.class);
+        BigInteger total = BigInteger.ZERO;
+        for (var result : results) {
+            Ledger.LegacyStatus status = result.status();
+            Ledger.Legacy record = result.record();
+            counts.merge(status, 1, Integer::sum);
+            String detail = switch (status) {
+                case NEW -> apply ? "IMPORTED new account" : "READY new account";
+                case EMPTY -> apply ? "IMPORTED unused zero-balance account" : "READY unused zero-balance account";
+                case ALREADY_IMPORTED -> "SKIPPED already imported";
+                case CONFLICT -> "SKIPPED existing RokeyCore balance or account activity";
+                case OVER_CAP -> "SKIPPED exceeds the configured balance cap";
+            };
+            if (status.eligible()) total = total.add(BigInteger.valueOf(record.balance()));
+            report.append(record.account().id()).append(' ').append(detail).append(" (")
+                    .append(record.balance()).append(" copper, ").append(format.plain(record.balance())).append(")\n");
+        }
+
+        int empty = counts.getOrDefault(Ledger.LegacyStatus.EMPTY, 0);
+        int eligible = counts.getOrDefault(Ledger.LegacyStatus.NEW, 0) + empty;
+        int alreadyImported = counts.getOrDefault(Ledger.LegacyStatus.ALREADY_IMPORTED, 0);
+        int conflicts = counts.getOrDefault(Ledger.LegacyStatus.CONFLICT, 0);
+        int badRecords = invalid + counts.getOrDefault(Ledger.LegacyStatus.OVER_CAP, 0);
+        String summary = (apply ? "Imported " : "Dry run: ready to import ") + eligible + " EssentialsX accounts"
+                + " (" + empty + " unused RokeyCore accounts), totaling " + format.plain(total) + ". "
+                + "Skipped " + alreadyImported + " already imported, " + conflicts + " with existing activity, "
+                + badRecords + " invalid, and " + missing + " without stored balances.";
+        if (backup != null) summary += " Backup: backups/manual/" + backup.path().getFileName() + ".";
+        Settings.save(target, report.append(summary).append('\n').toString());
+        return summary + " Report: exports/" + target.getFileName() + ".";
+    }
+
+    private static Ledger.Legacy readLegacy(Path file) throws IOException {
+        String filename = file.getFileName().toString();
+        UUID id = UUID.fromString(filename.substring(0, filename.length() - 4));
+        if (!filename.equals(id + ".yml") || !Files.isRegularFile(file, java.nio.file.LinkOption.NOFOLLOW_LINKS))
+            throw new IllegalArgumentException("Expected a regular file named after the account UUID.");
+        // Read the original decimal text so YAML floating point conversion cannot discard digits.
         try (var reader = Files.newBufferedReader(file)) {
             var node = new org.yaml.snakeyaml.Yaml().compose(reader);
             if (!(node instanceof org.yaml.snakeyaml.nodes.MappingNode root))
                 throw new IllegalArgumentException("Expected an EssentialsX userdata mapping.");
             String value = null;
+            String name = "";
             for (var tuple : root.getValue()) {
-                if (tuple.getKeyNode() instanceof org.yaml.snakeyaml.nodes.ScalarNode key && key.getValue().equals("money")) {
+                if (!(tuple.getKeyNode() instanceof org.yaml.snakeyaml.nodes.ScalarNode key)) continue;
+                if (key.getValue().equals("money")) {
                     if (value != null || !(tuple.getValueNode() instanceof org.yaml.snakeyaml.nodes.ScalarNode scalar))
                         throw new IllegalArgumentException("Invalid or duplicate money field.");
                     value = scalar.getValue();
+                } else if (key.getValue().equals("last-account-name")
+                        && tuple.getValueNode() instanceof org.yaml.snakeyaml.nodes.ScalarNode scalar
+                        && scalar.getValue().matches("[A-Za-z0-9_]{1,16}")) {
+                    name = scalar.getValue();
                 }
             }
-            return value;
+            return value == null ? null : new Ledger.Legacy(new EconomyApi.Account(id, name),
+                    Money.exactSilver(new BigDecimal(value)));
         } catch (org.yaml.snakeyaml.error.YAMLException e) {
             throw new IllegalArgumentException("Invalid source YAML.", e);
         }

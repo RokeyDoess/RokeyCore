@@ -334,7 +334,8 @@ final class EconomyCommands implements Listener {
                 length(args, 1, 2, "/eco import essentials [dry-run|apply]");
                 if (!args[0].equals("essentials") || (args.length == 2 && !Set.of("dry-run", "apply").contains(args[1])))
                     throw new IllegalArgumentException("Usage: /eco import essentials [dry-run|apply]");
-                plugin.migrations().essentials(sender, args.length == 2 && args[1].equals("apply"));
+                boolean explicitMode = args.length == 2;
+                plugin.migrations().essentials(sender, !explicitMode || args[1].equals("apply"), explicitMode);
             }
             case "status" -> {
                 length(args, 0, 0, "/eco status");
