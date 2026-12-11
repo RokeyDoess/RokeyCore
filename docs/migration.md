@@ -6,16 +6,18 @@ Run the full procedure on an isolated copy before the maintenance window. Mainta
 2. Back up the complete server, including worlds, player data, EssentialsX data, QuickShop data, LuckPerms, JustJobs, Coins, and merchant configurations. Export or independently total the current balances.
 3. Stop the production server through its normal administrative controls. Keep players out during the migration.
 4. Install RokeyCore and Vault. Remove or disable the old economy functionality, spawn and teleportation features being replaced, standalone spawn protection, Coins, and Wandering Trades. If unrelated EssentialsX features remain, verify its provider and command configuration before starting the server.
-5. Start in maintenance mode. Before any player logs in or external plugin creates accounts, import EssentialsX balances and spawn from copies as described below.
+5. Start in maintenance mode and run `/eco import essentials`. Import spawn separately if needed.
 6. Review stock lists and the spawn safety region. Configure QuickShop formatter delegation and verify JustJobs pay behavior. Preserve existing numeric QuickShop prices and JustJobs rewards.
 7. Check the selected Vault provider, LuckPerms permissions, and overlapping command names. Reconcile import counts and copper totals, then take a RokeyCore snapshot.
 8. Run the [administrator playtest sequence](testing.md) before reopening.
 
 ## Balance import
 
-Copy EssentialsX `userdata/*.yml` to `plugins/RokeyCore/migration/essentials/userdata/`. Run `/eco import essentials dry-run` and read the report in `exports/`. Zero balances import as zero. Records without an explicit `money` field are reported and skipped. Review whether those accounts had a legacy implicit starting balance and prepare explicit records in the staged copy where necessary.
+Run `/eco import essentials` in maintenance mode. The command reads `plugins/Essentials/userdata/`, takes a RokeyCore SQLite snapshot, and imports the eligible balances. If the original folder is absent, it looks for `migration/essentials/userdata/` inside the RokeyCore data folder. The source files are read-only. When eligible accounts exist, their balances and import markers commit together.
 
-UUID filenames are preserved. The import checks the exact stored decimal and refuses negative balances, true sub-copper values, malformed data, excessive balances, and existing accounts. The apply stage refuses the entire import when any staged record is invalid or conflicts. Resolve differences in the staged data, document the decision, and run dry-run again. Run `/eco import essentials apply` to take a SQLite snapshot and import all valid balances atomically. Existing or previously imported accounts cause rejection. Each imported account receives its exact starting ledger entry. Keep the report, reconcile imported records and total circulation, and investigate any discrepancy before onboarding players.
+New UUIDs and unused zero-balance RokeyCore accounts qualify. Accounts with an existing balance, ledger activity beyond a zero starting balance, or a previous import are skipped. Each record uses the exact stored decimal in silver. Negative, sub-copper, malformed, and over-cap values are reported and skipped individually. Explicit zero balances import as zero. The report lists records without a `money` field separately for review of any implicit legacy starting balances.
+
+`/eco import essentials dry-run` previews the import. To restrict the import to a set of copied files, place them in `plugins/RokeyCore/migration/essentials/userdata/` and run `/eco import essentials apply`. These explicit `dry-run` and `apply` modes prefer the staged folder when it exists. The command reports the source, totals, individual skips, and snapshot in `plugins/RokeyCore/exports/`. Review the report and reconcile balances before reopening.
 
 ## Spawn import
 

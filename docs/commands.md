@@ -31,6 +31,8 @@ Every command checks `rokeycore.command.<command>`. Each administrative subcomma
 - `reverse <id>`, `freeze <player>`, and `unfreeze <player>`.
 - `export`, `backup`, `import essentials [dry-run|apply]`, and `status`.
 
+Use `/eco import essentials` to discover and import balances in one step. See the [migration guide](migration.md#balance-import) for staged copies and skipped records.
+
 Known offline names and UUIDs work for existing accounts. Authorized `give` and `set` can initialize a known player or an explicit UUID. Frozen accounts cannot send or receive ordinary monetary transactions. Administrators can adjust and reverse balances within account constraints.
 
 ## Merchant and root administration

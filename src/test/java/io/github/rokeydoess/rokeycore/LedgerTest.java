@@ -134,23 +134,25 @@ class LedgerTest {
     }
 
     @Test
-    void migrationIsAtomicAndSnapshotContainsCommittedWalTransactions() throws Exception {
+    void migrationSkipsDuplicatesAndSnapshotContainsCommittedWalTransactions() throws Exception {
         Path snapshot;
         try (Ledger ledger = open()) {
-            assertEquals(1, ledger.importLegacy(List.of(new Ledger.Legacy(alice, 12575)), null));
-            assertThrows(IllegalArgumentException.class, () -> ledger.importLegacy(List.of(
-                    new Ledger.Legacy(bob, 1), new Ledger.Legacy(alice, 100)), null));
-            assertFalse(ledger.hasAccount(bob.id()));
+            assertEquals(Ledger.LegacyStatus.NEW,
+                    ledger.importLegacy(List.of(new Ledger.Legacy(alice, 12575)), null).getFirst().status());
+            var results = ledger.importLegacy(List.of(new Ledger.Legacy(bob, 1), new Ledger.Legacy(alice, 100)), null);
+            assertEquals(List.of(Ledger.LegacyStatus.NEW, Ledger.LegacyStatus.ALREADY_IMPORTED),
+                    results.stream().map(Ledger.LegacyResult::status).toList());
+            assertEquals(1, ledger.balance(bob.id()));
             assertEquals(12575, ledger.balance(alice.id()));
             assertEquals(MIGRATION, ledger.history(alice.id(), 0, 10).getFirst().category());
             snapshot = ledger.backup(dir.resolve("backups"), 0).path();
-            ledger.createAccount(bob);
             ledger.createAccount(carol);
             for (int i = 0; i < 4; i++) ledger.backup(dir.resolve("automatic"), 2);
         }
         try (Ledger backup = open(snapshot)) {
             assertEquals(12575, backup.balance(alice.id()));
-            assertFalse(backup.hasAccount(bob.id()));
+            assertEquals(1, backup.balance(bob.id()));
+            assertFalse(backup.hasAccount(carol.id()));
             assertEquals("ok", backup.health());
         }
         try (var files = Files.list(dir.resolve("automatic"))) { assertEquals(2, files.count()); }

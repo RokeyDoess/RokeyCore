@@ -36,6 +36,13 @@ final class Ledger implements EconomyApi, AutoCloseable {
     record Overview(Totals totals, Supply supply, BigInteger openingBalance) {}
     record Pending(UUID id, UUID account, long copper, String type, String details, long time) {}
     record Legacy(Account account, long balance) {}
+    record LegacyResult(Legacy record, LegacyStatus status) {}
+
+    enum LegacyStatus {
+        NEW, EMPTY, ALREADY_IMPORTED, CONFLICT, OVER_CAP;
+
+        boolean eligible() { return this == NEW || this == EMPTY; }
+    }
 
     @FunctionalInterface
     interface Query<T> { T run(Connection connection) throws SQLException; }
@@ -712,21 +719,51 @@ final class Ledger implements EconomyApi, AutoCloseable {
 
     record FileBackup(Path path) {}
 
-    int importLegacy(List<Legacy> records, UUID actor) {
-        return write(c -> {
-            int count = 0;
-            for (Legacy record : records) {
-                UUID id = record.account.id();
-                if (profile(c, id) != null || scalar(c, "SELECT COUNT(*) FROM imports WHERE uuid=?", id) > 0)
-                    throw new IllegalArgumentException("Existing or imported account " + id + ". No balances were imported.");
-                update(c, "INSERT INTO accounts(uuid,name,balance) VALUES(?,?,0)", id, record.account.name());
-                apply(c, transaction(MIGRATION, "EssentialsX balance import", actor,
-                        new Movement(record.account, record.balance, null)), true, null);
-                update(c, "INSERT INTO imports(uuid) VALUES(?)", id);
-                count++;
-            }
-            return count;
+    List<LegacyResult> previewLegacy(List<Legacy> records, long maximum) {
+        return read(c -> {
+            var results = new ArrayList<LegacyResult>();
+            for (Legacy record : records)
+                results.add(new LegacyResult(record, legacyStatus(c, record, maximum)));
+            return results;
         });
+    }
+
+    List<LegacyResult> importLegacy(List<Legacy> records, UUID actor) {
+        return write(c -> {
+            if (!apiAvailable) throw new IllegalArgumentException("RokeyCore economy is disabled.");
+            var results = new ArrayList<LegacyResult>();
+            for (Legacy record : records) {
+                LegacyStatus status = legacyStatus(c, record, cap);
+                results.add(new LegacyResult(record, status));
+                if (!status.eligible()) continue;
+                Account account = record.account;
+                if (status == LegacyStatus.NEW) {
+                    update(c, "INSERT INTO accounts(uuid,name,balance) VALUES(?,?,0)", account.id(), account.name());
+                } else {
+                    Account existing = required(c, account.id()).account;
+                    if (!existing.name().isBlank()) account = existing;
+                }
+                apply(c, transaction(MIGRATION, "EssentialsX balance import", actor,
+                        new Movement(account, record.balance, null)), true, null);
+                update(c, "INSERT INTO imports(uuid) VALUES(?)", account.id());
+            }
+            return results;
+        });
+    }
+
+    private static LegacyStatus legacyStatus(Connection c, Legacy record, long maximum) throws SQLException {
+        UUID id = record.account.id();
+        if (scalar(c, "SELECT EXISTS(SELECT 1 FROM imports WHERE uuid=?)", id) != 0)
+            return LegacyStatus.ALREADY_IMPORTED;
+        if (record.balance < 0 || record.balance > maximum) return LegacyStatus.OVER_CAP;
+        Profile profile = profile(c, id);
+        if (profile == null) return LegacyStatus.NEW;
+        if (profile.balance != 0 || profile.frozen) return LegacyStatus.CONFLICT;
+        long activity = scalar(c, """
+                SELECT EXISTS(SELECT 1 FROM ledger l JOIN operations o ON o.uuid=l.operation
+                    WHERE l.account=? AND (o.category<>'STARTING' OR l.delta<>0))
+                """, id);
+        return activity == 0 ? LegacyStatus.EMPTY : LegacyStatus.CONFLICT;
     }
 
     void export(Path target, Money format) throws IOException {
