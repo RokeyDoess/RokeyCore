@@ -96,8 +96,7 @@ final class Travel implements Listener {
                 tell(request.to, "Teleport request from " + from.getName() + " expired.");
             }
         }, expiration * 20L);
-        plugin.notice(from, text("Request sent to " + to.getName() + ". Your fee: ")
-                .append(plugin.settings().money().component(cost)).append(text(".")));
+        noticeFee(from, "Request sent to " + to.getName() + ".", " Your fee: ", cost);
         Component response = text(from.getName() + (here ? " asks you to teleport to them. " : " asks to teleport to you. "));
         if (plugin.commands().available(to, "tpaccept", null))
             response = response.append(text("[Accept]", NamedTextColor.GREEN).clickEvent(ClickEvent.runCommand(
@@ -215,10 +214,15 @@ final class Travel implements Listener {
                 rules, branch, cost);
         warmups.put(warmup.payer, warmup);
         int delay = bypass(payer, "warmup") ? 0 : rules.warmup();
-        plugin.notice(payer, text("Teleport " + (delay > 0 ? "in " + delay + " seconds" : "starting") + ". Fee: ")
-                .append(plugin.settings().money().component(cost)).append(text(".")));
+        noticeFee(payer, "Teleport " + (delay > 0 ? "in " + delay + " seconds" : "starting") + ".", " Fee: ", cost);
         if (!payer.equals(traveler)) plugin.notice(traveler, "Teleport accepted.");
         warmup.timer = plugin.getServer().getScheduler().runTaskLater(plugin, () -> load(warmup), delay * 20L);
+    }
+
+    private void noticeFee(Player payer, String message, String label, long cost) {
+        var notice = text(message);
+        if (cost > 0) notice = notice.append(text(label)).append(plugin.settings().money().component(cost)).append(text("."));
+        plugin.notice(payer, notice);
     }
 
     private void load(Warmup warmup) {
