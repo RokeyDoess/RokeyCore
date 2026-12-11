@@ -193,7 +193,7 @@ class LedgerTest {
             ledger.createAccount(alice);
             ledger.createAccount(bob);
             ledger.adjust(carol, "set", 1000, "=external formula", null);
-            var rank = ledger.leaderboard(0, 3);
+            var rank = ledger.leaderboard(0, 3, List.of());
             assertEquals(carol.id(), rank.getFirst().account().id());
             var ids = java.util.stream.Stream.of(alice.id().toString(), bob.id().toString()).sorted().toList();
             assertEquals(ids, rank.subList(1, 3).stream().map(row -> row.account().id().toString()).toList());
@@ -201,6 +201,25 @@ class LedgerTest {
             ledger.export(export, MoneyTest.MONEY);
             assertTrue(Files.readString(export).contains("delta_copper"));
             assertTrue(Files.readString(export).contains("'=external formula"));
+        }
+    }
+
+    @Test
+    void hidesTaxAccountsBeforeRankingAndPagination() throws Exception {
+        UUID virtualTax = UUID.nameUUIDFromBytes("OfflinePlayer:tax".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var namedTax = account("TaX");
+        var unnamedTax = new EconomyApi.Account(virtualTax, "");
+        try (Ledger ledger = open()) {
+            ledger.adjust(namedTax, "set", 5_000, "Tax", null);
+            ledger.adjust(unnamedTax, "set", 4_000, "Tax", null);
+            ledger.adjust(alice, "set", 3_000, "Player", null);
+            ledger.adjust(bob, "set", 2_000, "Player", null);
+            assertEquals(alice.id(), ledger.leaderboard(0, 1, List.of("tax")).getFirst().account().id());
+            assertEquals(bob.id(), ledger.leaderboard(1, 1, List.of("[tax]")).getFirst().account().id());
+            assertEquals(namedTax.id(), ledger.leaderboard(0, 1, List.of()).getFirst().account().id());
+            assertEquals(virtualTax, ledger.leaderboard(0, 1, List.of(namedTax.id().toString())).getFirst().account().id());
+            assertEquals(5_000, ledger.balance(namedTax.id()));
+            assertEquals(4, ledger.supply().accounts());
         }
     }
 }

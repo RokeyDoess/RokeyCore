@@ -96,7 +96,7 @@ final class Travel implements Listener {
                 tell(request.to, "Teleport request from " + from.getName() + " expired.");
             }
         }, expiration * 20L);
-        plugin.say(from, text("Request sent to " + to.getName() + ". Your fee: ")
+        plugin.notice(from, text("Request sent to " + to.getName() + ". Your fee: ")
                 .append(plugin.settings().money().component(cost)).append(text(".")));
         Component response = text(from.getName() + (here ? " asks you to teleport to them. " : " asks to teleport to you. "));
         if (plugin.commands().available(to, "tpaccept", null))
@@ -105,7 +105,7 @@ final class Travel implements Listener {
         if (plugin.commands().available(to, "tpdeny", null))
             response = response.append(text(" [Decline]", NamedTextColor.RED).clickEvent(ClickEvent.runCommand(
                     "/rokeycore:tpdeny " + from.getName())));
-        plugin.say(to, response);
+        plugin.notice(to, response);
     }
 
     private static boolean current(Request request, long now) { return request != null && request.expires > now; }
@@ -133,7 +133,7 @@ final class Travel implements Listener {
         if (!accept) {
             outgoing.remove(request.from);
             tell(request.from, to.getName() + " declined your teleport request.");
-            plugin.say(to, "Teleport request declined.");
+            plugin.notice(to, "Teleport request declined.");
             return;
         }
         if (!plugin.commands().available(from, request.here ? "tpahere" : "tpa", null)
@@ -149,7 +149,7 @@ final class Travel implements Listener {
         try {
             begin(from, traveler, destination.getUniqueId(), destination.getLocation(), rules, "player",
                     request.here ? plugin.settings().hereCost() : rules.cost());
-            plugin.say(to, "Teleport request accepted.");
+            plugin.notice(to, "Teleport request accepted.");
         } catch (RuntimeException e) {
             tell(request.from, "The accepted teleport request could not start.");
             throw e;
@@ -164,7 +164,7 @@ final class Travel implements Listener {
                 if (warmup.involves(player.getUniqueId()) && warmup.branch.equals("player"))
                     cancel(warmup, "Teleport requests were turned off.");
         }
-        plugin.say(player, disabled ? "Teleport requests disabled." : "Teleport requests enabled.");
+        plugin.notice(player, disabled ? "Teleport requests disabled." : "Teleport requests enabled.");
     }
 
     void cancel(Player player) {
@@ -176,7 +176,7 @@ final class Travel implements Listener {
             }
         }
         if (!cancelled) throw new IllegalArgumentException("You have no teleport to cancel.");
-        plugin.say(player, "Teleport request cancelled.");
+        plugin.notice(player, "Teleport request cancelled.");
     }
 
     private boolean busy(UUID player) { return warmups.values().stream().anyMatch(w -> w.involves(player)); }
@@ -215,9 +215,9 @@ final class Travel implements Listener {
                 rules, branch, cost);
         warmups.put(warmup.payer, warmup);
         int delay = bypass(payer, "warmup") ? 0 : rules.warmup();
-        plugin.say(payer, text("Teleport " + (delay > 0 ? "in " + delay + " seconds" : "starting") + ". Fee: ")
+        plugin.notice(payer, text("Teleport " + (delay > 0 ? "in " + delay + " seconds" : "starting") + ". Fee: ")
                 .append(plugin.settings().money().component(cost)).append(text(".")));
-        if (!payer.equals(traveler)) plugin.say(traveler, "Teleport accepted.");
+        if (!payer.equals(traveler)) plugin.notice(traveler, "Teleport accepted.");
         warmup.timer = plugin.getServer().getScheduler().runTaskLater(plugin, () -> load(warmup), delay * 20L);
     }
 
@@ -339,7 +339,7 @@ final class Travel implements Listener {
 
     private void tell(UUID id, String message) {
         Player player = plugin.getServer().getPlayer(id);
-        if (player != null) plugin.say(player, message);
+        if (player != null) plugin.notice(player, message);
     }
 
     static boolean moved(Location start, Location end, double thresholdSquared) {

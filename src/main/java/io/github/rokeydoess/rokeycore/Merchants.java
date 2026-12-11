@@ -259,7 +259,7 @@ final class Merchants implements Listener {
             redraw(current.merchant);
             throw new IllegalArgumentException("Purchase requires administrator review. Transaction " + id);
         }
-        plugin.say(player, text("Purchased " + quantity + " × " + offer.name() + " for ")
+        plugin.notice(player, text("Purchased " + quantity + " × " + offer.name() + " for ")
                 .append(plugin.settings().money().component(price)).append(text(".")));
         redraw(current.merchant);
     }

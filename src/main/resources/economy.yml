@@ -4,6 +4,9 @@ starting-balance: '0c'
 maximum-balance: '10000g'
 maximum-payment: '100g'
 allow-offline-payments: true
+leaderboard:
+  # Names or UUIDs hidden from /baltop. Use [] to show every account.
+  hidden-accounts: [tax]
 # A zero interval disables scheduled snapshots. Manual snapshots are retained separately.
 backup-interval-minutes: 1440
 backup-retention: 7

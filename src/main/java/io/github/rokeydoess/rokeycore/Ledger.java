@@ -574,12 +574,29 @@ final class Ledger implements EconomyApi, AutoCloseable {
         });
     }
 
-    List<Profile> leaderboard(int offset, int limit) {
+    List<Profile> leaderboard(int offset, int limit, List<String> hiddenAccounts) {
+        var excluded = new java.util.LinkedHashSet<String>();
+        for (String account : hiddenAccounts) {
+            String name = account.startsWith("[") && account.endsWith("]")
+                    ? account.substring(1, account.length() - 1) : account;
+            excluded.add(name);
+            // QuickShop uses an offline UUID for virtual accounts such as [tax], even if Vault has no cached name.
+            excluded.add(UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(StandardCharsets.UTF_8)).toString());
+        }
+        var parameters = new ArrayList<>();
+        String where = "";
+        if (!excluded.isEmpty()) {
+            String markers = String.join(",", java.util.Collections.nCopies(excluded.size(), "?"));
+            where = " WHERE name COLLATE NOCASE NOT IN (" + markers + ") AND uuid COLLATE NOCASE NOT IN (" + markers + ")";
+            parameters.addAll(excluded);
+            parameters.addAll(excluded);
+        }
+        parameters.add(limit);
+        parameters.add(offset);
+        String query = "SELECT uuid,name,balance,frozen,payments FROM accounts" + where + " ORDER BY balance DESC,uuid LIMIT ? OFFSET ?";
         return read(c -> {
             var result = new ArrayList<Profile>();
-            try (var statement = sql(c, """
-                    SELECT uuid,name,balance,frozen,payments FROM accounts ORDER BY balance DESC,uuid LIMIT ? OFFSET ?
-                    """, limit, offset); var rows = statement.executeQuery()) {
+            try (var statement = sql(c, query, parameters.toArray()); var rows = statement.executeQuery()) {
                 while (rows.next()) result.add(new Profile(new Account(uuid(rows.getString(1)), rows.getString(2)),
                         rows.getLong(3), rows.getBoolean(4), rows.getBoolean(5)));
             }

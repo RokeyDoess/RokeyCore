@@ -267,8 +267,13 @@ public final class RokeyCore extends JavaPlugin implements Listener {
 
     void say(CommandSender sender, String message) { say(sender, text(message)); }
     void say(CommandSender sender, Component component) {
-        sender.sendMessage(message("prefix", "<dark_gray>[<gold>RokeyCore</gold>]</dark_gray> ")
+        sender.sendMessage(message("prefix", "")
                 .append(component.colorIfAbsent(settings.normalColor())));
+    }
+
+    void notice(CommandSender sender, String message) { notice(sender, text(message)); }
+    void notice(CommandSender sender, Component component) {
+        say(sender, component.colorIfAbsent(settings.accentColor()));
     }
 
     void error(CommandSender sender, String message) {

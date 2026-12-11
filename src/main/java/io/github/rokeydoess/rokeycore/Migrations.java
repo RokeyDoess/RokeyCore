@@ -3,21 +3,30 @@ package io.github.rokeydoess.rokeycore;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
 
 final class Migrations {
     private final RokeyCore plugin;
 
     Migrations(RokeyCore plugin) { this.plugin = plugin; }
+
+    private static Path pluginSource(Path root, String relative) {
+        return root.toAbsolutePath().getParent().resolve(relative);
+    }
 
     void essentials(CommandSender sender, boolean apply, boolean preferStaged) {
         Path root = plugin.root();
@@ -33,7 +42,7 @@ final class Migrations {
     static String importEssentials(Path root, Ledger ledger, Money format, long maximum, UUID actor,
                                    boolean apply, boolean preferStaged) throws IOException {
         Path staged = root.resolve("migration/essentials/userdata");
-        Path original = root.toAbsolutePath().getParent().resolve("Essentials/userdata");
+        Path original = pluginSource(root, "Essentials/userdata");
         Path first = preferStaged ? staged : original;
         Path fallback = preferStaged ? original : staged;
         Path source = Files.isDirectory(first) ? first : fallback;
@@ -109,7 +118,7 @@ final class Migrations {
     private static Ledger.Legacy readLegacy(Path file) throws IOException {
         String filename = file.getFileName().toString();
         UUID id = UUID.fromString(filename.substring(0, filename.length() - 4));
-        if (!filename.equals(id + ".yml") || !Files.isRegularFile(file, java.nio.file.LinkOption.NOFOLLOW_LINKS))
+        if (!filename.equals(id + ".yml") || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS))
             throw new IllegalArgumentException("Expected a regular file named after the account UUID.");
         // Read the original decimal text so YAML floating point conversion cannot discard digits.
         try (var reader = Files.newBufferedReader(file)) {
@@ -137,25 +146,80 @@ final class Migrations {
         }
     }
 
-    void wanderingTrades(CommandSender sender, String list, boolean apply) throws IOException, InvalidConfigurationException {
-        MerchantStock.identifier(list);
-        Path source = plugin.root().resolve("migration/wandering-trades").resolve(list + ".yml");
-        if (!Files.isRegularFile(source) || Files.isSymbolicLink(source))
-            throw new IllegalArgumentException("Stage the WanderingTrades trade set in migration/wandering-trades/.");
+    void wanderingTrades(CommandSender sender, String list, boolean apply) throws IOException {
+        Path root = plugin.root();
+        Path original = pluginSource(root, "WanderingTrades/trades");
+        Path staged = root.resolve("migration/wandering-trades");
+        List<Path> files;
+        if (list != null) {
+            MerchantStock.identifier(list.toLowerCase(Locale.ROOT));
+            Path source = original.resolve(list + ".yml");
+            if (!Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)) source = staged.resolve(list + ".yml");
+            files = Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS) ? List.of(source) : List.of();
+        } else {
+            Path source = Files.isDirectory(original) ? original : staged;
+            if (!Files.isDirectory(source)) throw new IllegalArgumentException("WanderingTrades trades folder was not found.");
+            try (var paths = Files.list(source)) {
+                files = paths.filter(file -> Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS))
+                        .filter(file -> file.getFileName().toString().endsWith(".yml")).sorted().toList();
+            }
+        }
+        if (files.isEmpty()) throw new IllegalArgumentException("No WanderingTrades trade sets found.");
+
+        Path stock = root.resolve("stock-lists");
+        var report = new StringBuilder("WanderingTrades import at ").append(Instant.now()).append('\n');
+        int lists = 0;
+        int offers = 0;
+        int skipped = 0;
+        for (Path file : files) {
+            report.append('\n').append(file).append('\n');
+            try {
+                String filename = file.getFileName().toString();
+                String listId = MerchantStock.identifier(filename.substring(0, filename.length() - 4).toLowerCase(Locale.ROOT));
+                Path destination = stock.resolve(listId + ".yml");
+                if (Files.exists(destination, LinkOption.NOFOLLOW_LINKS)) throw new FileAlreadyExistsException(listId);
+                ConvertedTrades converted = convertTrades(file, report);
+                if (converted.offers == 0) {
+                    skipped++;
+                    continue;
+                }
+                if (apply) {
+                    Files.createDirectories(stock);
+                    Files.writeString(destination, converted.stock.saveToString(), StandardOpenOption.CREATE_NEW);
+                }
+                lists++;
+                offers += converted.offers;
+            } catch (FileAlreadyExistsException e) {
+                report.append("Skipped existing RokeyCore stock list.\n");
+                skipped++;
+            } catch (InvalidConfigurationException | IllegalArgumentException | IOException e) {
+                report.append("Skipped trade set: ").append(e.getMessage()).append('\n');
+                skipped++;
+            }
+        }
+        Path reportPath = root.resolve("exports/wandering-trades-" + UUID.randomUUID() + ".txt");
+        String summary = (apply ? "Imported " : "Ready to import ") + lists + " WanderingTrades lists (" + offers
+                + " disabled offers). Skipped " + skipped + " lists.";
+        report.append('\n').append(summary).append('\n');
+        Settings.save(reportPath, report.toString());
+        plugin.notice(sender, summary + " Report: exports/" + reportPath.getFileName() + ".");
+    }
+
+    private record ConvertedTrades(YamlConfiguration stock, int offers) {}
+
+    private static ConvertedTrades convertTrades(Path source, StringBuilder report) throws IOException, InvalidConfigurationException {
         var trades = Settings.yaml(source).getConfigurationSection("trades");
         if (trades == null) throw new IllegalArgumentException("Expected a WanderingTrades trades mapping.");
-        var output = new org.bukkit.configuration.file.YamlConfiguration();
+        var output = new YamlConfiguration();
         output.options().setHeader(List.of("Converted WanderingTrades items. Review legacy costs and set each digital price.",
                 "Enable reviewed offers and this list after choosing RokeyCore stock selection settings."));
         output.set("enabled", false);
         output.createSection("offers");
-        var report = new StringBuilder("WanderingTrades list ").append(list).append('\n');
         int converted = 0;
-        int skipped = 0;
         for (String id : trades.getKeys(false)) {
             var trade = trades.getConfigurationSection(id);
             try {
-                String stockId = MerchantStock.identifier(id.toLowerCase(java.util.Locale.ROOT));
+                String stockId = MerchantStock.identifier(id.toLowerCase(Locale.ROOT));
                 if (output.contains("offers." + stockId))
                     throw new IllegalArgumentException("The normalized offer identifier collides with another result.");
                 if (trade == null || trade.getConfigurationSection("result") == null)
@@ -168,10 +232,11 @@ final class Migrations {
                 if (bundle < 1 || bundle > stack.getMaxStackSize() || uses < 1 || stock > 1_000_000)
                     throw new IllegalArgumentException("Result bundle or maxUses exceeds the supported stock limits.");
                 stack.setAmount(1);
+                String serialized = java.util.Base64.getEncoder().encodeToString(stack.serializeAsBytes());
                 String key = "offers." + stockId;
                 output.set(key + ".legacy-id", id);
                 output.set(key + ".enabled", false);
-                output.set(key + ".item", java.util.Base64.getEncoder().encodeToString(stack.serializeAsBytes()));
+                output.set(key + ".item", serialized);
                 output.set(key + ".quantity", bundle);
                 output.set(key + ".stock", (int) stock);
                 var ingredients = trade.getConfigurationSection("ingredients");
@@ -183,20 +248,9 @@ final class Migrations {
                 converted++;
             } catch (RuntimeException e) {
                 report.append(id).append(" skipped: ").append(e.getMessage()).append('\n');
-                skipped++;
             }
         }
-        report.append("Review source list selection, trader behavior, and item-cost replacements manually.\n");
-        Path reportPath = plugin.root().resolve("exports/wandering-trades-" + list + "-" + UUID.randomUUID() + ".txt");
-        Settings.save(reportPath, report.toString());
-        if (apply && converted > 0) {
-            Path destination = plugin.root().resolve("stock-lists").resolve(list + ".yml");
-            if (Files.exists(destination, java.nio.file.LinkOption.NOFOLLOW_LINKS))
-                throw new IllegalArgumentException("A stock list with that name already exists. Rename the staged copy and try again.");
-            Files.writeString(destination, output.saveToString(), java.nio.file.StandardOpenOption.CREATE_NEW);
-        }
-        plugin.say(sender, converted + " convertible, " + skipped + " need manual work. " + (apply && converted > 0
-                ? "Wrote disabled stock. Set prices and reload after review. " : "") + "Report: " + reportPath.getFileName());
+        return new ConvertedTrades(output, converted);
     }
 
     private static org.bukkit.inventory.ItemStack legacyStack(ConfigurationSection result) {
@@ -236,9 +290,11 @@ final class Migrations {
     }
 
     void spawn(CommandSender sender, String key, boolean apply) throws IOException, InvalidConfigurationException {
-        Path file = plugin.root().resolve("migration/essentials/spawn.yml");
-        if (!Files.isRegularFile(file) || Files.isSymbolicLink(file))
-            throw new IllegalArgumentException("Stage a copy of EssentialsX spawn.yml in migration/essentials/.");
+        Path root = plugin.root();
+        Path file = pluginSource(root, "Essentials/spawn.yml");
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) file = root.resolve("migration/essentials/spawn.yml");
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS))
+            throw new IllegalArgumentException("EssentialsX spawn.yml was not found.");
         ConfigurationSection roots = Settings.yaml(file).getConfigurationSection("spawns");
         if (roots == null || roots.getKeys(false).isEmpty()) throw new IllegalArgumentException("No EssentialsX spawn groups found.");
         List<String> names = roots.getKeys(false).stream().sorted().toList();
@@ -258,7 +314,13 @@ final class Migrations {
         if (world == null) throw new IllegalArgumentException("The selected spawn world is unavailable.");
         var spawn = SpawnPoint.of(new Location(world, SpawnPoint.number(node, "x"), SpawnPoint.number(node, "y"),
                 SpawnPoint.number(node, "z"), (float) SpawnPoint.number(node, "yaw"), (float) SpawnPoint.number(node, "pitch")));
-        if (apply) plugin.setSpawn(spawn);
-        plugin.say(sender, (apply ? "Imported" : "Validated") + " EssentialsX spawn group " + key + " in " + world.getName() + ".");
+        if (apply) {
+            SpawnPoint previous = plugin.spawn();
+            if (!spawn.equals(previous)) {
+                if (previous != null) previous.save(root.resolve("backups/manual/spawn-" + UUID.randomUUID() + ".yml"));
+                plugin.setSpawn(spawn);
+            }
+        }
+        plugin.notice(sender, (apply ? "Spawn set from" : "Validated") + " EssentialsX group " + key + " in " + world.getName() + ".");
     }
 }

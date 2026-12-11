@@ -21,11 +21,11 @@ New UUIDs and unused zero-balance RokeyCore accounts qualify. Accounts with an e
 
 ## Spawn import
 
-Copy the EssentialsX spawn file to `plugins/RokeyCore/migration/essentials/spawn.yml`. Run `/rokeycore importspawn` to see the eligible groups when the file contains several. Run `/rokeycore importspawn <group> dry-run`, then `/rokeycore importspawn <group> apply`. The selected world must load, and yaw and pitch are preserved.
+Run `/rokeycore importspawn` to import the spawn from `plugins/Essentials/spawn.yml`. If the file contains multiple groups, the command lists them so you can run `/rokeycore importspawn <group>`. Add `dry-run` to preview the selection. The selected world must be loaded. RokeyCore preserves yaw and pitch and backs up any spawn that it replaces in `backups/manual/`.
 
 ## Wandering Trades
 
-For the jpenilla WanderingTrades 1.9.6 trade-set format, copy a `trades/<list>.yml` file to `plugins/RokeyCore/migration/wandering-trades/`. Run `/rokeycore importtrades <list> dry-run`, inspect the report in `exports/`, and use `apply` to write a new disabled stock list. Result items, supported metadata, quantities, max-use stock, and legacy ingredient descriptions are preserved for compatible entries. Assign digital prices and enable offers explicitly.
+Run `/rokeycore importtrades` to find jpenilla WanderingTrades 1.9.6 trade sets in `plugins/WanderingTrades/trades/` and create disabled stock lists. Specify a list name to import just that list, or add `dry-run` to preview. The importer skips existing RokeyCore stock lists. Compatible entries retain result items, supported metadata, quantities, stock, and ingredient descriptions. Review the report in `exports/`, assign digital prices, and enable the reviewed offers.
 
 Textured `head-…` items, unknown formats, oversized bundles, and unrecognized result materials need individual review. Use the editor's held item copy for complex items you can obtain in staging. Review chance, randomized counts, invincibility, and custom behavior manually. Physical coin or item costs have no automatic digital conversion. [WanderingTrades example](https://github.com/jpenilla/WanderingTrades/blob/v1.9.6/src/main/resources/trades/example.yml)
 
