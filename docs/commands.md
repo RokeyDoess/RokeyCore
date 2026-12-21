@@ -10,7 +10,6 @@ Every command checks `rokeycore.command.<command>`. Each administrative subcomma
 | `/paytoggle` | | Player | Toggle incoming payments. |
 | `/transactionhistory` | `/transactions`, `/history` | Player | `[page]` |
 | `/economystats` | `/ecostats` | Player | `[today\|7d\|30d\|all]` |
-| `/wallet` | | Player | Open the balance and economy shortcuts. |
 | `/spawn` | | Player | Travel to canonical spawn. |
 | `/setspawn` | | Admin | Save the current location and orientation as canonical spawn. |
 | `/tpa` | `/tpask` | Player | `<player>` |

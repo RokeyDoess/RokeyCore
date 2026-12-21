@@ -7,7 +7,6 @@ pay: {}
 paytoggle: {}
 transactionhistory: {aliases: [transactions, history]}
 economystats: {aliases: [ecostats]}
-wallet: {}
 eco: {aliases: [economy]}
 spawn: {}
 setspawn: {}

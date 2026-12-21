@@ -44,7 +44,6 @@ final class CommandRouter {
         result.put("paytoggle", new Definition("economy", false, true, "", List.of(), List.of()));
         result.put("transactionhistory", new Definition("economy", false, true, "[page]", List.of("transactions", "history"), List.of()));
         result.put("economystats", new Definition("economy", false, true, "[period]", List.of("ecostats"), List.of()));
-        result.put("wallet", new Definition("economy", false, true, "", List.of(), List.of()));
         result.put("eco", new Definition("economy", true, false, "<subcommand>", List.of("economy"),
                 ECO_USAGE.keySet().stream().sorted().toList()));
         result.put("spawn", new Definition("spawn", false, true, "", List.of(), List.of()));
@@ -169,7 +168,7 @@ final class CommandRouter {
             }
             if (args.length == 1 && args[0].equals("?")) { help(sender, command); return; }
             switch (command) {
-                case "balance", "baltop", "pay", "paytoggle", "transactionhistory", "economystats", "wallet" ->
+                case "balance", "baltop", "pay", "paytoggle", "transactionhistory", "economystats" ->
                         plugin.economy().playerCommand(sender, command, args);
                 case "spawn" -> { length(args, 0, 0, "/spawn"); plugin.travel().spawn(player(sender)); }
                 case "setspawn" -> {

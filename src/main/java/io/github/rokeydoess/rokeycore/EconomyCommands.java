@@ -18,19 +18,10 @@ import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.EventPriority;
-import org.bukkit.event.Listener;
-import org.bukkit.event.inventory.ClickType;
-import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.inventory.Inventory;
-import org.bukkit.inventory.InventoryHolder;
-import org.bukkit.inventory.ItemStack;
 
-final class EconomyCommands implements Listener {
+final class EconomyCommands {
     private static final int PAGE = 10;
     private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm z");
     private final RokeyCore plugin;
@@ -71,10 +62,6 @@ final class EconomyCommands implements Listener {
             case "economystats" -> {
                 length(args, 0, 1, "/economystats [period]");
                 statistics(sender, RokeyCore.account(player(sender)), period(args, 0));
-            }
-            case "wallet" -> {
-                length(args, 0, 0, "/wallet");
-                wallet(player(sender));
             }
         }
     }
@@ -150,10 +137,12 @@ final class EconomyCommands implements Listener {
         var hidden = plugin.settings().hiddenBalances();
         plugin.async(sender, () -> ledger().leaderboard(offset, PAGE + 1, hidden), rows -> {
             var accent = plugin.settings().accentColor();
-            plugin.notice(sender, "Top Balances - Page " + page);
+            plugin.say(sender, text("Top Balances - Page " + page, NamedTextColor.WHITE));
             for (int i = 0; i < Math.min(PAGE, rows.size()); i++) {
                 var entry = rows.get(i);
-                sender.sendMessage(text((offset + i + 1) + ". " + display(entry.account()) + " — ", accent)
+                int rank = offset + i + 1;
+                sender.sendMessage(text(rank + ".", rank == 1 ? NamedTextColor.GOLD : NamedTextColor.WHITE)
+                        .append(text(" " + display(entry.account()) + " — ", accent))
                         .append(money().component(entry.balance())));
             }
             if (rows.isEmpty()) sender.sendMessage(text("No accounts on this page."));
@@ -348,44 +337,4 @@ final class EconomyCommands implements Listener {
         }
     }
 
-    static final class Wallet implements InventoryHolder {
-        private Inventory inventory;
-        @Override public Inventory getInventory() { return inventory; }
-    }
-
-    private void wallet(Player player) {
-        var holder = new Wallet();
-        holder.inventory = plugin.getServer().createInventory(holder, 27, plugin.message("wallet-title", "<dark_green>Wallet"));
-        long balance = ledger().balance(player.getUniqueId());
-        holder.inventory.setItem(4, Merchants.button(new ItemStack(Material.SUNFLOWER), text("Balance"), List.of(money().component(balance),
-                text(balance / 10_000 + " " + money().gold().abbreviation() + " • " + balance / 100 % 100 + " "
-                        + money().silver().abbreviation() + " • " + balance % 100 + " " + money().copper().abbreviation()))));
-        if (plugin.commands().available(player, "transactionhistory", null))
-            holder.inventory.setItem(11, Merchants.button(new ItemStack(Material.BOOK), text("Transaction history"), List.of()));
-        if (plugin.commands().available(player, "economystats", null))
-            holder.inventory.setItem(13, Merchants.button(new ItemStack(Material.PAPER), text("Economy statistics"), List.of()));
-        if (plugin.commands().available(player, "baltop", null))
-            holder.inventory.setItem(15, Merchants.button(new ItemStack(Material.GOLD_INGOT), text("Top Balances"), List.of()));
-        player.openInventory(holder.inventory);
-    }
-
-    @EventHandler(priority = EventPriority.HIGHEST)
-    void walletClick(InventoryClickEvent event) {
-        if (!(event.getView().getTopInventory().getHolder() instanceof Wallet)) return;
-        event.setCancelled(true);
-        if (!(event.getWhoClicked() instanceof Player player) || event.getClick() != ClickType.LEFT) return;
-        String command = switch (event.getRawSlot()) {
-            case 11 -> "transactionhistory";
-            case 13 -> "economystats";
-            case 15 -> "baltop";
-            default -> null;
-        };
-        if (command != null && plugin.commands().available(player, command, null))
-            plugin.getServer().getScheduler().runTask(plugin, () -> {
-                if (player.getOpenInventory().getTopInventory().getHolder() instanceof Wallet) {
-                    player.closeInventory();
-                    plugin.commands().run(player, command, new String[0]);
-                }
-            });
-    }
 }

@@ -5,7 +5,6 @@ accent: dark_gray
 error: red
 notify-offline-recipient: false
 notify-online-recipient: true
-wallet-title: '<dark_green>Wallet'
 merchant-header: '<gold>Your balance'
 merchant-instructions: '<gray>Click an offer to purchase it.'
 merchant-sold-out: '<red>Sold out'
