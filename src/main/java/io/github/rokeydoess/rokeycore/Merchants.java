@@ -195,7 +195,7 @@ final class Merchants implements Listener {
         return item;
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     void click(InventoryClickEvent event) {
         if (!(event.getView().getTopInventory().getHolder() instanceof View view)) return;
         event.setCancelled(true);
@@ -206,7 +206,7 @@ final class Merchants implements Listener {
         int slot = event.getRawSlot();
         boolean bulk = event.getClick() == ClickType.SHIFT_LEFT;
         plugin.getServer().getScheduler().runTask(plugin, () -> {
-            if (player.getOpenInventory().getTopInventory() != view.inventory) return;
+            if (!player.isOnline() || player.isDead() || player.getOpenInventory().getTopInventory() != view.inventory) return;
             try { purchase(player, view, slot, bulk); }
             catch (RuntimeException e) { plugin.report(player, e); }
         });

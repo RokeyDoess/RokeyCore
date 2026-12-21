@@ -475,7 +475,7 @@ final class StockEditor implements Listener {
         dialogs.remove(id);
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     void click(InventoryClickEvent event) {
         if (!(event.getView().getTopInventory().getHolder() instanceof EditorView view)) return;
         event.setCancelled(true);
@@ -484,7 +484,7 @@ final class StockEditor implements Listener {
         var action = view.selections.get(event.getRawSlot());
         if (action == null) return;
         plugin.getServer().getScheduler().runTask(plugin, () -> {
-            if (player.getOpenInventory().getTopInventory() != view.inventory
+            if (!player.isOnline() || player.isDead() || player.getOpenInventory().getTopInventory() != view.inventory
                     || !plugin.commands().editorAvailable(player, "browse")) return;
             try { action.open(player); }
             catch (Exception e) {

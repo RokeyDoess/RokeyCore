@@ -8,7 +8,7 @@ Paper 26.3 build 214 ran on Java 25 with Vault 1.7.3-b131, QuickShop-Hikari 6.3.
 
 | Area | Observed behavior |
 |---|---|
-| Economy and permissions | Vault selected RokeyCore. Two online players transferred 25s 50c, toggled receipt, and viewed wallet history. LuckPerms denied a namespaced payment when its permission was removed. SQLite reconciled balances and reported opening circulation. On Paper, `/baltop` hid the virtual tax account by default and showed it after the exclusion list was cleared. The leaderboard and spawn confirmation used the configured accent on a server with the previous default prefix. |
+| Economy and permissions | Vault selected RokeyCore. Two online players transferred 25s 50c, toggled receipt, and viewed transaction history. LuckPerms denied a namespaced payment when its permission was removed. SQLite reconciled balances and reported opening circulation. On Paper, `/baltop` hid the virtual tax account by default and showed it after the exclusion list was cleared. The leaderboard and spawn confirmation used the configured accent on a server with the previous default prefix. |
 | Travel | Spawn, normal requests, and reverse requests completed with fees of 5c, 25c, and 10c. The requester paid each fee. Moving during the warmup cancelled travel without retaining the 5c fee. |
 | Wandering merchants | A 16-item sand offer opened in-game. A shift-click delivered 64 sand and debited exactly 50s. Test the two-viewer, restart, rare metadata, and interrupted-delivery scenarios below before production. |
 | Spawn protection | A hostile spawn inside the radius was blocked. A hostile spawn outside and a passive spawn inside succeeded. The remaining damage-source and explosion cases are in the administrator sequence. |
@@ -17,7 +17,21 @@ Paper 26.3 build 214 ran on Java 25 with Vault 1.7.3-b131, QuickShop-Hikari 6.3.
 | Imports and storage | A live `/eco import essentials` imported eight accounts, including an unused zero-balance account. It backed up SQLite and skipped a sub-copper record. On Paper, all three imports found source data in the original plugin folders. Spawn import preserved orientation and backed up the replaced spawn. WanderingTrades imported two disabled lists, skipped a malformed file, and kept the imported lists on a repeated run. |
 | Paper 26.4 alpha | Build 58 enabled RokeyCore and Vault and passed an administrative credit and balance read. Test third-party integrations and gameplay on the production 26.4 build before upgrading. |
 
-The runtime matrix covers the configurations shown here. The taxed QuickShop purchase path, remaining trade interfaces, a whole-unit JustJobs payout, administrator stock editing, crash recovery, and the remaining event matrix need additional staging validation.
+### 0.1.1 release candidate
+
+The following checks used an isolated Paper 26.3 build 241 server on Java 25 with two protocol clients and a test plugin. No production data was used. The plugin also started with only Vault and processed a credit of 1g 25s 75c.
+
+- QuickShop-Hikari 6.3.0.4 and 6.3.0.5 executed real shop buy and sell calls. The fixture varied tax rates and discounted totals through purchase events. Checked 25c, 1s and 1g 25s 75c trades, both parties paying tax, bulk orders, unlimited stock, insufficient funds and a frozen tax account. The test compared the player, owner and tax balances with both inventories. Also tested offline owners and a full tax account.
+- JustJobs 1.2.3 paid 1s for three 35c rewards in whole-number mode. Switching to fractional payouts and restarting paid the retained 5c once. Both records matched the ledger.
+- Two players exhausted a shared offer. Tested shift purchases, full inventory, an unstackable named sword, restock, refresh, cancelled clicks, drag and alternate clicks. The stock list and offer editor had previously been exercised through inventory buttons and Paper dialogs.
+- Forced resolution failures after delivery for a purchase and paid teleport, then terminated the test server. On restart the stock, delivered items, arrival, debits and two pending records persisted. Confirming delivery prevented duplicate refunds. A separate simulated non-delivery test restored balances and merchant stock once.
+- Tested travel charges in both directions, cooldown, insufficient balance, cancellation, movement, blocked landing, damage, death, disconnect, request expiry and cross-world denial. Checked wall clearance and a slab landing. Tested direct damage, hostile mobs, arrows, splash and lingering potions, explosion block filtering, passive mobs and ordinary damage across circle and square boundaries.
+- Rehearsed a dry run, import and repeat with 2,000 eligible synthetic EssentialsX accounts plus invalid and conflicting records. The import added exactly 1,999,000 copper. Source files were unchanged. A restored snapshot matched the pre-import account count and total. Tested group spawn backup and disabled WanderingTrades stock conversion.
+- Six workers made 300 concurrent one-copper deposits into a test account. The account ended at exactly 3s. This checks correctness under contention. Production tick latency depends on storage and server load.
+
+### Final playtest
+
+Use a copy of your server with its actual worlds, permissions, QuickShop configuration and add-ons. Check the player-facing menus, text and stock choices. Run a low-value purchase in each direction and compare both balances, tax and inventory. Test a paid teleport and a cancelled one. After a clean restart, check `/rokeycore status`, `/rokeycore pending` and `/eco overview`. Reconcile your real migration on a copy before switching providers. Follow the [rollback guide](migration.md) if totals differ.
 
 ## Administrator playtest sequence
 

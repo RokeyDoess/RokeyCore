@@ -7,10 +7,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Tag;
@@ -24,6 +26,7 @@ import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.BoundingBox;
 
 final class Travel implements Listener {
     private record Request(UUID from, UUID to, boolean here, long expires) {}
@@ -189,7 +192,7 @@ final class Travel implements Listener {
         UUID account = payer.getUniqueId();
         long cooldown = plugin.ledger().preference(account, "tp-cooldown-" + branch) - System.currentTimeMillis();
         if (!bypass(payer, "cooldown") && cooldown > 0)
-            throw new IllegalArgumentException("Wait " + ((cooldown + 999) / 1000) + " seconds before teleporting.");
+            throw new IllegalArgumentException("Wait " + seconds((cooldown + 999) / 1000) + " before teleporting.");
         if (cost > 0) {
             if (!plugin.economyEnabled()) throw new IllegalArgumentException("Paid travel requires an active economy.");
             if (plugin.ledger().read(c -> Ledger.scalar(c,
@@ -214,9 +217,13 @@ final class Travel implements Listener {
                 rules, branch, cost);
         warmups.put(warmup.payer, warmup);
         int delay = bypass(payer, "warmup") ? 0 : rules.warmup();
-        noticeFee(payer, "Teleport " + (delay > 0 ? "in " + delay + " seconds" : "starting") + ".", " Fee: ", cost);
+        noticeFee(payer, "Teleport " + (delay > 0 ? "in " + seconds(delay) : "starting") + ".", " Fee: ", cost);
         if (!payer.equals(traveler)) plugin.notice(traveler, "Teleport accepted.");
         warmup.timer = plugin.getServer().getScheduler().runTaskLater(plugin, () -> load(warmup), delay * 20L);
+    }
+
+    private static String seconds(long value) {
+        return value + (value == 1 ? " second" : " seconds");
     }
 
     private void noticeFee(Player payer, String message, String label, long cost) {
@@ -229,12 +236,18 @@ final class Travel implements Listener {
         try {
             validate(warmup);
             Location target = warmup.destination;
-            target.getWorld().getChunkAtAsync(target, true).whenComplete((chunk, failure) -> {
+            var space = standingSpace(target);
+            var chunks = new ArrayList<CompletableFuture<Chunk>>(4);
+            for (int x = firstChunk(space.getMinX()); x <= lastChunk(space.getMaxX()); x++) {
+                for (int z = firstChunk(space.getMinZ()); z <= lastChunk(space.getMaxZ()); z++)
+                    chunks.add(target.getWorld().getChunkAtAsync(x, z, true));
+            }
+            CompletableFuture.allOf(chunks.toArray(CompletableFuture[]::new)).whenComplete((ignored, failure) -> {
                 if (!plugin.isEnabled()) return;
                 plugin.getServer().getScheduler().runTask(plugin, () -> {
                     if (warmups.get(warmup.payer) != warmup) return;
                     try {
-                        if (failure != null || chunk == null || !chunk.isLoaded())
+                        if (failure != null || chunks.stream().map(CompletableFuture::join).anyMatch(c -> c == null || !c.isLoaded()))
                             throw new IllegalArgumentException("The destination chunk is unavailable.");
                         finish(warmup);
                     } catch (RuntimeException e) { failed(warmup, e); }
@@ -271,7 +284,8 @@ final class Travel implements Listener {
         UUID id = warmup.cost == 0 ? null : UUID.randomUUID();
         if (id != null) plugin.ledger().write(c -> {
             plugin.ledger().reserve(c, id, RokeyCore.account(payer), warmup.cost, EconomyApi.Category.TELEPORT,
-                    warmup.branch + " travel for " + traveler.getUniqueId());
+                    warmup.branch + " travel for " + traveler.getUniqueId() + " to " + target.getWorld().getName()
+                            + " (" + target.getBlockX() + ", " + target.getBlockY() + ", " + target.getBlockZ() + ")");
             return null;
         });
         warmup.teleporting = true;
@@ -303,15 +317,35 @@ final class Travel implements Listener {
         if (!warmup.traveler.equals(warmup.payer)) tell(warmup.payer, "Teleport completed.");
     }
 
+    static int firstChunk(double min) { return (int) Math.floor(min) >> 4; }
+    static int lastChunk(double max) { return (int) Math.floor(Math.nextDown(max)) >> 4; }
+
+    static BoundingBox standingSpace(Location at) {
+        return new BoundingBox(at.getX() - .3, at.getY(), at.getZ() - .3,
+                at.getX() + .3, at.getY() + 1.8, at.getZ() + .3);
+    }
+
     private static boolean safe(Location at) {
         var world = at.getWorld();
-        if (at.getBlockY() <= world.getMinHeight() || at.getBlockY() + 1 >= world.getMaxHeight()
+        // Include adjacent walls and the space above slabs in the destination world.
+        var body = standingSpace(at);
+        if (body.getMinY() < world.getMinHeight() || body.getMaxY() > world.getMaxHeight()
                 || !world.getWorldBorder().isInside(at)) return false;
-        var feet = at.getBlock();
-        var head = feet.getRelative(0, 1, 0);
-        var under = feet.getRelative(0, -1, 0);
-        return feet.isPassable() && head.isPassable() && !feet.isLiquid() && !head.isLiquid()
-                && under.getType().isSolid() && !hazard(feet.getType()) && !hazard(head.getType()) && !hazard(under.getType());
+        boolean supported = false;
+        for (int x = (int) Math.floor(body.getMinX()); x < body.getMaxX(); x++) {
+            for (int z = (int) Math.floor(body.getMinZ()); z < body.getMaxZ(); z++) {
+                if (!world.isChunkLoaded(x >> 4, z >> 4)) return false;
+                for (int y = Math.max(world.getMinHeight(), at.getBlockY() - 1); y < body.getMaxY(); y++) {
+                    var block = world.getBlockAt(x, y, z);
+                    if (hazard(block.getType()) || (y >= at.getBlockY() && block.isLiquid())) return false;
+                    var shape = block.getCollisionShape();
+                    var local = body.clone().shift(-x, -y, -z);
+                    if (shape.overlaps(local)) return false;
+                    if (shape.overlaps(local.shift(0, -.51, 0))) supported = true;
+                }
+            }
+        }
+        return supported;
     }
 
     private static boolean hazard(Material type) {

@@ -34,6 +34,18 @@ class GameplayRulesTest {
     }
 
     @Test
+    void travelLoadsAllChunksTouchedByTheStandingPlayer() {
+        var corner = Travel.standingSpace(new org.bukkit.Location(null, 0, 65.5, -16));
+        assertEquals(-1, Travel.firstChunk(corner.getMinX()));
+        assertEquals(0, Travel.lastChunk(corner.getMaxX()));
+        assertEquals(-2, Travel.firstChunk(corner.getMinZ()));
+        assertEquals(-1, Travel.lastChunk(corner.getMaxZ()));
+        assertEquals(67.3, corner.getMaxY(), 0.0001);
+        assertEquals(-1, Travel.lastChunk(0));
+        assertEquals(0, Travel.lastChunk(16));
+    }
+
+    @Test
     void calendarPeriodsHonorZoneAndDaylightSavingTime() {
         var zone = ZoneId.of("America/Los_Angeles");
         var now = Instant.parse("2026-03-10T13:00:00Z");
