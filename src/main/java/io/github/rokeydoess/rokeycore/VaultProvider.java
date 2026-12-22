@@ -1,8 +1,8 @@
 package io.github.rokeydoess.rokeycore;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.logging.Level;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.milkbowl.vault.economy.AbstractEconomy;
 import net.milkbowl.vault.economy.EconomyResponse;
 import net.milkbowl.vault.economy.EconomyResponse.ResponseType;
@@ -22,15 +22,7 @@ final class VaultProvider extends AbstractEconomy {
     @Override public String currencyNamePlural() { return plugin.settings().plural(); }
 
     @Override public String format(double amount) {
-        Money money = plugin.settings().money();
-        long copper;
-        try {
-            copper = Money.fromVault(Math.abs(amount));
-        } catch (IllegalArgumentException e) {
-            // Accrued earnings can have finer precision than a deposit.
-            return money.plain(BigDecimal.valueOf(amount).movePointRight(2));
-        }
-        return money.plain(amount < 0 ? -copper : copper);
+        return PlainTextComponentSerializer.plainText().serialize(plugin.settings().money().formatVault(amount));
     }
 
     private EconomyApi.Account named(String name) {

@@ -3,6 +3,7 @@ package io.github.rokeydoess.rokeycore;
 import static net.kyori.adventure.text.Component.text;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.List;
@@ -257,6 +258,11 @@ public final class RokeyCore extends JavaPlugin implements Listener {
     boolean economyEnabled() { return economyReady; }
     Path root() { return getDataFolder().toPath(); }
     private Path spawnPath() { return root().resolve("data/spawn.yml"); }
+    /** Formats a Vault amount in silver for Adventure displays, including fractional copper rates. */
+    public Component formatCurrency(BigDecimal silver) {
+        return settings.money().formatSilver(silver);
+    }
+
     Settings settings() { return settings; }
     void applyStock(MerchantStock.Catalog replacement) { settings = settings.withStock(replacement); }
     Ledger ledger() { return ledger; }

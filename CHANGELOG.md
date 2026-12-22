@@ -1,7 +1,9 @@
 # Changelog
 
-## 0.1.1-rc.1
+## 0.1.1
 
+- Apply the colors in `economy.yml` to QuickShop-Hikari sign prices when QuickShop uses RokeyCore through Vault. Preserve the sign layout and stack labels.
+- Add an Adventure currency formatter for JustJobs 1.2.4 and other plugins. Vault's standard formatter still returns plain text.
 - Round QuickShop-Hikari order totals and taxes to whole copper before checkout. Decline trades when the tax account is frozen or lacks room for the deposit. Other Vault operations keep their existing precision requirements.
 - Check the full standing space at teleport destinations, including walls across chunk boundaries and partial blocks. Record the destination in paid travel details for recovery.
 - Ignore cancelled merchant clicks and discard queued purchases and edits after death or disconnect.
