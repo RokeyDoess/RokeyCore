@@ -24,6 +24,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.server.PluginEnableEvent;
 import org.bukkit.event.server.ServiceRegisterEvent;
 import org.bukkit.event.server.ServiceUnregisterEvent;
 import org.bukkit.plugin.ServicePriority;
@@ -48,6 +49,7 @@ public final class RokeyCore extends JavaPlugin implements Listener {
     private StockEditor stockEditor;
     private Migrations migrations;
     private boolean backupRunning;
+    private Listener shopBridge;
 
     @Override public void onEnable() {
         try {
@@ -72,6 +74,7 @@ public final class RokeyCore extends JavaPlugin implements Listener {
             for (Listener listener : List.of(this, travel, merchants, protection, stockEditor))
                 getServer().getPluginManager().registerEvents(listener, this);
             commands.register();
+            if (getServer().getPluginManager().isPluginEnabled("QuickShop-Hikari")) registerShop();
             ledger.apiAvailable(settings.economy());
             configureVault();
             scheduleBackups();
@@ -82,6 +85,23 @@ public final class RokeyCore extends JavaPlugin implements Listener {
         } catch (Exception | LinkageError e) {
             getLogger().log(Level.SEVERE, "RokeyCore could not start", e);
             getServer().getPluginManager().disablePlugin(this);
+        }
+    }
+
+    @EventHandler
+    void pluginEnabled(PluginEnableEvent event) {
+        if (event.getPlugin().getName().equals("QuickShop-Hikari")) registerShop();
+    }
+
+    private void registerShop() {
+        if (shopBridge != null) return;
+        try {
+            var listener = new QuickShopBridge(this);
+            getServer().getPluginManager().registerEvents(listener, this);
+            shopBridge = listener;
+            getLogger().info("QuickShop whole-copper trade checks enabled.");
+        } catch (LinkageError | RuntimeException e) {
+            getLogger().log(Level.WARNING, "QuickShop trade checks unavailable. Verify compatibility before trading.", e);
         }
     }
 

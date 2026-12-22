@@ -30,6 +30,26 @@ class LedgerTest {
     private static EconomyApi.Account account(String name) { return new EconomyApi.Account(UUID.randomUUID(), name); }
 
     @Test
+    void shopTaxChecksStartingBalanceFreezeAndRefundRoomWithoutWriting() throws Exception {
+        try (Ledger ledger = open()) {
+            ledger.checkTaxCredit(alice.id(), 99_500);
+            assertThrows(IllegalArgumentException.class, () -> ledger.checkTaxCredit(alice.id(), 99_501));
+            assertFalse(ledger.hasAccount(alice.id()));
+            ledger.createAccount(alice);
+            ledger.freeze(alice, true, null);
+            assertThrows(IllegalArgumentException.class, () -> ledger.checkTaxCredit(alice.id(), 1));
+            ledger.freeze(alice, false, null);
+            ledger.write(c -> {
+                ledger.reserve(c, UUID.randomUUID(), alice, 100, TELEPORT, "travel");
+                return null;
+            });
+            assertThrows(IllegalArgumentException.class, () -> ledger.checkTaxCredit(alice.id(), 99_501));
+            ledger.checkTaxCredit(alice.id(), 99_500);
+            assertEquals(400, ledger.balance(alice.id()));
+        }
+    }
+
+    @Test
     void createsOfflineAccountsOnlyOnceAndPersistsPreferences() throws Exception {
         try (Ledger ledger = open()) {
             assertFalse(ledger.hasAccount(alice.id()));

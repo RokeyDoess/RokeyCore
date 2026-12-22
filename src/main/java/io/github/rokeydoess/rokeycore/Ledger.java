@@ -354,6 +354,17 @@ final class Ledger implements EconomyApi, AutoCloseable {
         }
     }
 
+    void checkTaxCredit(UUID account, long copper) {
+        read(c -> {
+            Profile current = profile(c, account);
+            long balance = current == null ? starting : current.balance;
+            long reserved = scalar(c, "SELECT COALESCE(SUM(copper),0) FROM pending WHERE account=?", account);
+            if ((current != null && current.frozen) || copper > cap - reserved - balance)
+                throw new IllegalArgumentException("The shop tax account cannot receive this payment.");
+            return null;
+        });
+    }
+
     Receipt vault(Account account, long delta, boolean deposit) {
         return write(c -> {
             if (!apiAvailable) throw new IllegalArgumentException("RokeyCore economy is disabled.");
