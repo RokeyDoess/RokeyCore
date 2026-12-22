@@ -100,6 +100,21 @@ public record Money(Unit gold, Unit silver, Unit copper, boolean showZero) {
 
     public Component component(BigInteger amount) { return component(new BigDecimal(amount)); }
 
+    Component formatSilver(BigDecimal silver) {
+        return component(silver.movePointRight(2));
+    }
+
+    Component formatVault(double amount) {
+        long copper;
+        try {
+            copper = fromVault(Math.abs(amount));
+        } catch (IllegalArgumentException e) {
+            // Accrued earnings can have finer precision than a deposit.
+            return formatSilver(BigDecimal.valueOf(amount));
+        }
+        return component(amount < 0 ? -copper : copper);
+    }
+
     private Component component(BigDecimal amount) {
         var goldParts = amount.abs().divideAndRemainder(BigDecimal.valueOf(10_000));
         var silverParts = goldParts[1].divideAndRemainder(BigDecimal.valueOf(100));

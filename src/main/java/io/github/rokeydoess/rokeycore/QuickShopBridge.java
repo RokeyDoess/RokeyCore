@@ -1,13 +1,19 @@
 package io.github.rokeydoess.rokeycore;
 
 import com.ghostchu.quickshop.api.QuickShopAPI;
+import com.ghostchu.quickshop.api.event.Phase;
+import com.ghostchu.quickshop.api.event.settings.type.ShopSignLinesEvent;
 import com.ghostchu.quickshop.api.event.economy.ShopEnhancedTaxEvent;
 import com.ghostchu.quickshop.api.event.economy.ShopPurchaseEvent;
 import com.ghostchu.quickshop.api.obj.QUser;
 import com.ghostchu.quickshop.api.shop.tax.TaxRates;
+import java.util.LinkedList;
+import java.util.List;
 import java.util.UUID;
 import java.util.logging.Level;
+import java.util.regex.Pattern;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -18,6 +24,35 @@ final class QuickShopBridge implements Listener {
     private ShopEnhancedTaxEvent pending;
 
     QuickShopBridge(RokeyCore plugin) { this.plugin = plugin; }
+
+    private static boolean usesRokeyCore(QuickShopAPI api) {
+        var provider = api.getEconomyManager().provider();
+        return provider != null && "BuiltIn-Vault".equals(provider.name())
+                && "RokeyCore".equals(provider.providerName());
+    }
+
+    // RETRIEVE covers both localized and shared signs, before the shared lines reach POST.
+    @EventHandler(priority = EventPriority.HIGH)
+    public void sign(ShopSignLinesEvent event) {
+        if (event.phase() != Phase.RETRIEVE || !plugin.economyEnabled()) return;
+        var api = QuickShopAPI.getInstance();
+        if (!usesRokeyCore(api) || api.getConfig().getBoolean("shop.disable-vault-format", false)) return;
+        var shop = event.shop();
+        var layout = api.getShopManager().shopLayoutProvider().layoutTemplate(shop);
+        var price = plugin.settings().money().formatVault(shop.getPrice());
+        event.updated(colorPrices(event.updated(), layout, price));
+    }
+
+    static List<Component> colorPrices(List<Component> lines, List<String> layout, Component price) {
+        var result = new LinkedList<>(lines);
+        String plain = PlainTextComponentSerializer.plainText().serialize(price);
+        var match = Pattern.compile("(?<![0-9A-Za-z_.])" + Pattern.quote(plain) + "(?![0-9A-Za-z_])");
+        for (int i = 0; i < Math.min(layout.size(), lines.size()); i++) {
+            if (!layout.get(i).contains("price")) continue;
+            result.set(i, lines.get(i).replaceText(config -> config.match(match).replacement(price)));
+        }
+        return result;
+    }
 
     // QuickShop fires these two events back to back on the server thread. The
     // purchase event supplies the final price, while the first holds the rates
@@ -35,9 +70,7 @@ final class QuickShopBridge implements Listener {
         if (event.isCancelled() || !plugin.economyEnabled()) return;
         try {
             var api = QuickShopAPI.getInstance();
-            var provider = api.getEconomyManager().provider();
-            if (provider == null || !"BuiltIn-Vault".equals(provider.name())
-                    || !"RokeyCore".equals(provider.providerName())) return;
+            if (!usesRokeyCore(api)) return;
             var shop = event.getShop();
             if (tax == null || shop != tax.getShop() || event.getPurchaser() != tax.getUser())
                 throw new IllegalArgumentException("Missing tax details. Please retry the trade.");

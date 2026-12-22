@@ -20,7 +20,7 @@ shop:
   currency-symbol-on-right: true
 ```
 
-QuickShop accepts numeric silver. Enter `0.01`, `0.50`, `1`, `25.50`, `100`, `125.75`, or `1000` for `1c`, `50c`, `1s`, `25s 50c`, `1g`, `1g 25s 75c`, or `10g`. Use denomination input in RokeyCore commands. Vault supplies plain text, so QuickShop controls the colors of labels and any surrounding UI.
+QuickShop accepts numeric silver. Enter `0.01`, `0.50`, `1`, `25.50`, `100`, `125.75`, or `1000` for `1c`, `50c`, `1s`, `25s 50c`, `1g`, `1g 25s 75c`, or `10g`. Use denomination input in RokeyCore commands. When QuickShop uses RokeyCore through Vault, RokeyCore colors prices as QuickShop renders the signs. The `price`, `<price_alone>`, and `<price_amount>` layouts use the colors from `economy.yml`. Existing signs pick up changes the next time QuickShop refreshes them. QuickShop controls the surrounding labels, information panels, and trade messages. With `shop.disable-vault-format: true`, QuickShop handles the entire price display.
 
 ### Checkout and tax
 
@@ -32,7 +32,9 @@ A frozen or full tax account blocks taxed orders. A deliberately empty QuickShop
 
 This check applies to synchronous QuickShop purchase events. Independent shop fees, rent and other Vault payments still require whole copper. QuickShop issues separate calls for the buyer, seller and optional tax account. They cannot be committed as one SQLite transaction through Vault. An interruption or a balance change between calls can require manual reconciliation. Review the shop record, inventory and ledger together. Vault reports those entries as unknown external movements. Test any add-ons that change prices, split proceeds or override tax accounts on your own staging server.
 
-## JustJobs 1.2.3
+## JustJobs
+
+JustJobs 1.2.4-rc.1 and later can use `RokeyCore.formatCurrency(BigDecimal silver)` to display configured colors in menus, reports, payment messages and hover text. The result is an Adventure component. JustJobs 1.2.3 and other plugins that use Vault's `format(double)` receive plain text.
 
 JustJobs uses the active Vault economy's formatter. RokeyCore displays rates such as `0.6c` and progress such as `43.2c / 50s`. Balances remain in whole copper. Set `economy.whole-number-payouts: false` in JustJobs to pay whole copper as it accrues at payday. With the option enabled, JustJobs pays whole silver and carries smaller amounts forward. Keep the existing numeric rates. Payments appear in the ledger as unknown external deposits.
 
