@@ -34,7 +34,7 @@ This check applies to synchronous QuickShop purchase events. Independent shop fe
 
 ## JustJobs
 
-JustJobs 1.2.4-rc.1 and later can use `RokeyCore.formatCurrency(BigDecimal silver)` to display configured colors in menus, reports, payment messages and hover text. The result is an Adventure component. JustJobs 1.2.3 and other plugins that use Vault's `format(double)` receive plain text.
+JustJobs 1.2.4 and later can use `RokeyCore.formatCurrency(BigDecimal silver)` to display configured colors in menus, reports, payment messages and hover text. The result is an Adventure component. JustJobs 1.2.3 and other plugins that use Vault's `format(double)` receive plain text.
 
 JustJobs uses the active Vault economy's formatter. RokeyCore displays rates such as `0.6c` and progress such as `43.2c / 50s`. Balances remain in whole copper. Set `economy.whole-number-payouts: false` in JustJobs to pay whole copper as it accrues at payday. With the option enabled, JustJobs pays whole silver and carries smaller amounts forward. Keep the existing numeric rates. Payments appear in the ledger as unknown external deposits.
 
