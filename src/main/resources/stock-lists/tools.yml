@@ -1,0 +1,39 @@
+# Price per bundle in silver. Stock is the total number of individual items.
+enabled: true
+offers:
+  wooden_pickaxe: {material: WOODEN_PICKAXE, quantity: 1, price: '2.00', stock: 6}
+  wooden_axe: {material: WOODEN_AXE, quantity: 1, price: '2.00', stock: 6}
+  wooden_shovel: {material: WOODEN_SHOVEL, quantity: 1, price: '2.00', stock: 6}
+  wooden_hoe: {material: WOODEN_HOE, quantity: 1, price: '2.00', stock: 6}
+  wooden_sword: {material: WOODEN_SWORD, quantity: 1, price: '2.00', stock: 6}
+  stone_pickaxe: {material: STONE_PICKAXE, quantity: 1, price: '3.50', stock: 6}
+  stone_axe: {material: STONE_AXE, quantity: 1, price: '3.50', stock: 6}
+  stone_shovel: {material: STONE_SHOVEL, quantity: 1, price: '3.50', stock: 6}
+  stone_hoe: {material: STONE_HOE, quantity: 1, price: '3.50', stock: 6}
+  stone_sword: {material: STONE_SWORD, quantity: 1, price: '3.50', stock: 6}
+  copper_pickaxe: {material: COPPER_PICKAXE, quantity: 1, price: '12.00', stock: 5}
+  copper_axe: {material: COPPER_AXE, quantity: 1, price: '12.00', stock: 5}
+  copper_hoe: {material: COPPER_HOE, quantity: 1, price: '8.00', stock: 5}
+  copper_sword: {material: COPPER_SWORD, quantity: 1, price: '8.00', stock: 5}
+  copper_shovel: {material: COPPER_SHOVEL, quantity: 1, price: '5.00', stock: 5}
+  iron_pickaxe: {material: IRON_PICKAXE, quantity: 1, price: '30.00', stock: 4}
+  iron_axe: {material: IRON_AXE, quantity: 1, price: '30.00', stock: 4}
+  iron_hoe: {material: IRON_HOE, quantity: 1, price: '21.00', stock: 4}
+  iron_sword: {material: IRON_SWORD, quantity: 1, price: '21.00', stock: 4}
+  iron_shovel: {material: IRON_SHOVEL, quantity: 1, price: '11.00', stock: 4}
+  golden_pickaxe: {material: GOLDEN_PICKAXE, quantity: 1, price: '36.00', stock: 3}
+  golden_axe: {material: GOLDEN_AXE, quantity: 1, price: '36.00', stock: 3}
+  golden_hoe: {material: GOLDEN_HOE, quantity: 1, price: '25.00', stock: 3}
+  golden_sword: {material: GOLDEN_SWORD, quantity: 1, price: '25.00', stock: 3}
+  golden_shovel: {material: GOLDEN_SHOVEL, quantity: 1, price: '13.00', stock: 3}
+  fishing_rod: {material: FISHING_ROD, quantity: 1, price: '8.00', stock: 5}
+  bow: {material: BOW, quantity: 1, price: '8.00', stock: 5}
+  crossbow: {material: CROSSBOW, quantity: 1, price: '18.00', stock: 4}
+  shield: {material: SHIELD, quantity: 1, price: '18.00', stock: 4}
+  shears: {material: SHEARS, quantity: 1, price: '18.00', stock: 4}
+  brush: {material: BRUSH, quantity: 1, price: '18.00', stock: 4}
+  spyglass: {material: SPYGLASS, quantity: 1, price: '18.00', stock: 4}
+  flint_and_steel: {material: FLINT_AND_STEEL, quantity: 1, price: '12.00', stock: 4}
+  bucket: {material: BUCKET, quantity: 1, price: '28.00', stock: 4}
+  compass: {material: COMPASS, quantity: 1, price: '39.00', stock: 3}
+  clock: {material: CLOCK, quantity: 1, price: '49.00', stock: 3}

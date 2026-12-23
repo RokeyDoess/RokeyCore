@@ -17,6 +17,12 @@ Paper 26.3 build 214 ran on Java 25 with Vault 1.7.3-b131, QuickShop-Hikari 6.3.
 | Imports and storage | A live `/eco import essentials` imported eight accounts, including an unused zero-balance account. It backed up SQLite and skipped a sub-copper record. On Paper, all three imports found source data in the original plugin folders. Spawn import preserved orientation and backed up the replaced spawn. WanderingTrades imported two disabled lists, skipped a malformed file, and kept the imported lists on a repeated run. |
 | Paper 26.4 alpha | Build 58 enabled RokeyCore and Vault and passed an administrative credit and balance read. Test third-party integrations and gameplay on the production 26.4 build before upgrading. |
 
+### 0.1.2 merchant playtest
+
+- Paper 26.3 build 241 on Java 25 loaded all 330 items. Across 16 generated traders each had exactly 10 junk, 8 building, and 4 food trades. Tools and armor each varied from 0 to 2. Reopening a trader retained the same offers.
+- Two protocol clients and a test plugin exercised the editor. The test plugin submitted responses to Paper's dialog handler. Checked per-list and combined selection, preview navigation, invalid ranges, automatic expansion, preservation of custom slots, and reloading saved counts. Manually check the dialog layout at your preferred GUI scale.
+- Tested the unchanged demo upgrade and a custom setup with opt-in installation. QuickShop-Hikari 6.3.0.4 exported a sell price of 125.75 silver for eight cobblestone with stacking enabled. Buying and unlimited shops were skipped.
+
 ### 0.1.1 release candidate
 
 The following checks used an isolated Paper 26.3 build 241 server on Java 25 with two protocol clients and a test plugin. No production data was used. The plugin also started with only Vault and processed a credit of 1g 25s 75c.

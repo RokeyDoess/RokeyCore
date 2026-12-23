@@ -1,0 +1,14 @@
+schema-version: 1
+# combined or quotas. Offers are selected without replacement.
+selection: combined
+offer-count: 3
+quotas: {}
+price-swing-percent: 0
+# Refresh on next interaction after this interval. Zero disables automatic refresh.
+refresh-minutes: 0
+inventory:
+  size: 27
+  title: '<dark_green>Wandering Merchant'
+  header: SUNFLOWER
+  decoration: GRAY_STAINED_GLASS_PANE
+  offer-slots: [10, 12, 14, 16, 19, 21, 23, 25]

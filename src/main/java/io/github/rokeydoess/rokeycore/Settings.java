@@ -43,7 +43,6 @@ record Settings(boolean economy, boolean teleportation, boolean merchants, boole
         for (String name : FILES) {
             if (!Files.exists(root.resolve(name + ".yml"))) plugin.saveResource(name + ".yml", false);
         }
-        if (!Files.exists(root.resolve("stock-lists"))) plugin.saveResource("stock-lists/general.yml", false);
         var general = file(root, "config");
         var eco = file(root, "economy");
         var travel = file(root, "teleportation");

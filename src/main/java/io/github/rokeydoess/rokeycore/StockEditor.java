@@ -3,6 +3,7 @@ package io.github.rokeydoess.rokeycore;
 import static io.github.rokeydoess.rokeycore.CommandRouter.length;
 import static net.kyori.adventure.text.Component.text;
 
+import io.github.rokeydoess.rokeycore.MerchantStock.TradeCount;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.dialog.DialogResponseView;
 import io.papermc.paper.registry.data.dialog.ActionButton;
@@ -40,7 +41,7 @@ import org.bukkit.inventory.ItemStack;
 
 final class StockEditor implements Listener {
     static final List<String> OPERATIONS = List.of("browse", "create-list", "rename-list", "enable-list",
-            "delete-list", "add", "duplicate", "delete", "item", "quantity", "price", "stock", "enabled", "preview");
+            "delete-list", "quota", "combined", "defaults", "add", "duplicate", "delete", "item", "quantity", "price", "stock", "enabled", "preview");
     private final RokeyCore plugin;
     private final Map<UUID, Deletion> confirmations = new LinkedHashMap<>();
     private final Map<UUID, Object> dialogs = new LinkedHashMap<>();
@@ -66,7 +67,7 @@ final class StockEditor implements Listener {
 
     List<String> suggest(org.bukkit.command.CommandSender sender, String[] args, int index) {
         if (index == 1) return OPERATIONS.stream().filter(op -> plugin.commands().editorAvailable(sender, op)).toList();
-        if (index == 2 && !args[1].equals("create-list")) return List.copyOf(plugin.settings().stock().lists().keySet());
+        if (index == 2 && !List.of("create-list", "defaults", "combined").contains(args[1])) return List.copyOf(plugin.settings().stock().lists().keySet());
         if (index == 3 && args[1].equals("enable-list") || index == 4 && args[1].equals("enabled")) return List.of("true", "false");
         return List.of();
     }
@@ -83,6 +84,22 @@ final class StockEditor implements Listener {
         if (operation.equals("preview")) {
             length(args, 1, 2, "/merchant editor preview [list]");
             plugin.merchants().preview(player, args.length == 2 ? args[1] : null);
+            return;
+        }
+        if (operation.equals("defaults")) {
+            length(args, 1, 1, "/merchant editor defaults");
+            requireOperation(player, "browse");
+            defaultsForm(player, browse(player, null, 1));
+            return;
+        }
+        if (operation.equals("quota")) {
+            length(args, 3, 3, "/merchant editor quota <list> <count|min-max>");
+            saveCounts(player, Files.readString(settingsPath()), Map.of(args[1], TradeCount.parse(args[2])), null, false);
+            return;
+        }
+        if (operation.equals("combined")) {
+            length(args, 2, 2, "/merchant editor combined <count>");
+            saveCounts(player, Files.readString(settingsPath()), Map.of(), integer(args[1], 1, 45), false);
             return;
         }
         length(args, 2, 12, "/merchant editor <operation> <list> [arguments]");
@@ -142,6 +159,89 @@ final class StockEditor implements Listener {
             }
         }
         plugin.say(player, "Stock list changes saved.");
+    }
+
+    private Path settingsPath() { return plugin.root().resolve("merchants.yml"); }
+
+    private void saveCounts(Player player, String snapshot, Map<String, TradeCount> changes, Integer combined, boolean auto)
+            throws Exception {
+        requireOperation(player, combined == null ? "quota" : "combined");
+        var path = settingsPath();
+        unchanged(path, snapshot);
+        var config = Settings.file(plugin.root(), "merchants");
+        var yaml = config.yaml();
+        yaml.set("selection", combined == null ? "quotas" : "combined");
+        if (combined != null) yaml.set("offer-count", combined);
+        else if (!plugin.settings().stock().quotasMode()) {
+            // In combined mode a previously counted list could have been removed.
+            for (String id : plugin.settings().stock().quotas().keySet())
+                if (!plugin.settings().stock().lists().containsKey(id)) yaml.set("quotas." + id, null);
+        }
+        for (var entry : changes.entrySet()) {
+            String id = MerchantStock.identifier(entry.getKey());
+            if (!plugin.settings().stock().lists().containsKey(id))
+                throw new IllegalArgumentException("Unknown stock list " + id);
+            yaml.set("quotas." + id, entry.getValue().max() == 0 ? null : entry.getValue().setting());
+        }
+        if (auto) yaml.set("inventory.offer-slots", null);
+        var settings = plugin.settings();
+        var catalog = MerchantStock.configure(settings.stock().lists(), config);
+        int total = catalog.tradeCount().max();
+        if (total > 45) throw new IllegalArgumentException("A merchant can show at most 45 trades. Selected " + total + ".");
+        if (!yaml.contains("inventory.offer-slots") && total > catalog.slots().size()) {
+            yaml.set("inventory.size", 9 * (1 + (total + 8) / 9));
+            catalog = MerchantStock.configure(settings.stock().lists(), config);
+        }
+        catalog.validate(true, settings.economy());
+        unchanged(path, snapshot);
+        Settings.save(path, yaml.saveToString());
+        plugin.applyStock(catalog);
+        plugin.say(player, "Saved " + catalog.tradeCount() + " trades per merchant. Use /merchant refresh to reroll an existing trader.");
+    }
+
+    private void countForm(Player player, EditorView view, String list, int page, List<String> ids, boolean combined)
+            throws Exception {
+        var catalog = plugin.settings().stock();
+        String snapshot = Files.readString(settingsPath());
+        var inputs = new ArrayList<DialogInput>();
+        if (combined) {
+            inputs.add(input("count", "Total trades", Integer.toString(catalog.tradeCount().max()), 2));
+        } else {
+            for (String id : ids) {
+                var stock = catalog.lists().get(id);
+                String label = id + (stock.enabled() ? " (" + stock.entries().size() + " available)" : " (disabled)");
+                inputs.add(input("list_" + id, label, catalog.quotas().getOrDefault(id, TradeCount.NONE).toString(), 5));
+            }
+        }
+        if (Settings.file(plugin.root(), "merchants").yaml().contains("inventory.offer-slots"))
+            inputs.add(DialogInput.bool("auto", text("Replace custom slots with automatic layout"), false, "true", "false"));
+        String detail = combined ? "Draw from all enabled lists. Saved list counts are kept for later."
+                : "Enter a fixed count (10) or a range (0-2) for each list. Zero excludes a list. Saving switches to per-list selection.";
+        form(player, view, combined ? "Combined pool" : "Trades per merchant",
+                detail + " Current layout: " + catalog.slots().size() + " slots. Maximum: 45.",
+                inputs, (editor, response) -> {
+                    var changes = new LinkedHashMap<String, TradeCount>();
+                    if (!combined) for (String id : ids)
+                        changes.put(id, TradeCount.parse(value(response, "list_" + id)));
+                    saveCounts(editor, snapshot, changes, combined ? integer(value(response, "count"), 1, 45) : null,
+                            Boolean.TRUE.equals(response.getBoolean("auto")));
+                    show(editor, list, page);
+                });
+    }
+
+    private void defaultsForm(Player player, EditorView view) {
+        var missing = MerchantDefaults.missing(directory());
+        if (missing.isEmpty()) throw new IllegalArgumentException("All default lists are already installed.");
+        form(player, view, "Add missing lists?", "Add " + String.join(", ", missing)
+                + ". Existing files stay unchanged. Combined selection includes new lists immediately."
+                + " For per-list selection, set their trade counts after installation.", List.of(), (editor, response) -> {
+            requireOperation(editor, "defaults");
+            MerchantDefaults.install(directory(), missing);
+            var settings = plugin.settings();
+            plugin.applyStock(MerchantStock.load(directory(), Settings.file(plugin.root(), "merchants"),
+                    settings.money(), true, settings.economy()));
+            show(editor, null, 1);
+        });
     }
 
     private void requireOperation(Player player, String operation) {
@@ -263,32 +363,77 @@ final class StockEditor implements Listener {
     }
 
     private void show(Player player, String list, int page) throws Exception {
-        var lists = plugin.settings().stock().lists();
+        open(player, browse(player, list, page));
+    }
+
+    private EditorView browse(Player player, String list, int page) throws Exception {
+        var catalog = plugin.settings().stock();
+        var lists = catalog.lists();
         var selected = list == null ? null : lists.get(list);
         if (list != null && selected == null) throw new IllegalArgumentException("Unknown stock list " + list);
-        var view = view(54, list == null ? "Merchant Stock Lists" : "Stock: " + list);
         List<String> entries;
+        Settings.FileConfig file = null;
         if (list == null) {
             entries = lists.keySet().stream().sorted().toList();
         } else {
-            var yaml = Settings.yaml(file(list));
-            var offers = yaml.getConfigurationSection("offers");
+            file = new Settings.FileConfig(file(list), Settings.yaml(file(list)));
+            var offers = file.yaml().getConfigurationSection("offers");
             entries = offers == null ? List.of() : offers.getKeys(false).stream().sorted().toList();
         }
-        int currentPage = Math.min(page, Math.max(1, (entries.size() + 44) / 45));
+        int pages = Math.max(1, (entries.size() + 44) / 45);
+        int currentPage = Math.min(page, pages);
         int offset = (currentPage - 1) * 45;
-        for (int i = offset; i < Math.min(offset + 45, entries.size()); i++) {
-            String entry = entries.get(i);
-            if (list == null) add(view, i - offset, Material.BOOK, entry, "Browse offers", p -> show(p, entry, 1));
-            else add(view, i - offset, Material.PAPER, entry, "Edit offer", p -> showOffer(p, list, entry, currentPage));
+        var visible = entries.subList(offset, Math.min(offset + 45, entries.size()));
+        String title = list == null ? "Merchant Stock Lists" : "Stock: " + list;
+        var view = view(54, title + (pages > 1 ? " (" + currentPage + "/" + pages + ")" : ""));
+        for (int i = 0; i < visible.size(); i++) {
+            String entry = visible.get(i);
+            if (list == null) {
+                var stock = lists.get(entry);
+                Material icon = switch (entry) {
+                    case "junk" -> Material.STRING;
+                    case "building_blocks" -> Material.BRICKS;
+                    case "tools" -> Material.IRON_PICKAXE;
+                    case "armor" -> Material.IRON_CHESTPLATE;
+                    case "food" -> Material.BREAD;
+                    default -> Material.BOOK;
+                };
+                var count = catalog.quotas().getOrDefault(entry, TradeCount.NONE);
+                String selection = catalog.quotasMode() ? count + " trades per merchant" : "Combined pool";
+                view.inventory.setItem(i, Merchants.button(new ItemStack(icon), text(entry, NamedTextColor.GOLD), List.of(
+                        text(stock.enabled() ? "Enabled" : "Disabled", stock.enabled() ? NamedTextColor.GREEN : NamedTextColor.RED),
+                        text(stock.entries().size() + " active offers", NamedTextColor.GRAY),
+                        text(selection, NamedTextColor.WHITE), text("Click to browse", NamedTextColor.GRAY))));
+                view.selections.put(i, p -> show(p, entry, 1));
+            } else {
+                view.inventory.setItem(i, offerIcon(file, entry, true));
+                view.selections.put(i, p -> showOffer(p, list, entry, currentPage));
+            }
         }
         if (currentPage > 1) add(view, 45, Material.ARROW, "Previous page", null, p -> show(p, list, currentPage - 1));
-        if (entries.size() > offset + 45) add(view, 53, Material.ARROW, "Next page", null, p -> show(p, list, currentPage + 1));
-        action(player, view, 51, Material.SPYGLASS, "Preview", null, "preview", p -> plugin.merchants().preview(p, list));
+        if (currentPage < pages) add(view, 53, Material.ARROW, "Next page", null, p -> show(p, list, currentPage + 1));
+        action(player, view, 51, Material.SPYGLASS, "Preview", "Roll a sample without changing a trader.",
+                "preview", p -> plugin.merchants().preview(p, list, () -> {
+                    try { show(p, list, currentPage); }
+                    catch (Exception e) { plugin.report(p, e); }
+                }));
         if (list != null) {
             add(view, 49, Material.BOOK, "Stock lists", null, p -> show(p, null, 1));
             listActions(player, view, list, currentPage, selected.enabled());
+            var count = catalog.quotas().getOrDefault(list, TradeCount.NONE);
+            action(player, view, 52, Material.COMPARATOR, "Trades per merchant: " + count,
+                    "Choose from " + selected.entries().size() + " active offers.", "quota",
+                    p -> countForm(p, view, list, currentPage, List.of(list), false));
         } else {
+            String mode = catalog.quotasMode() ? "Per list" : "Combined";
+            String detail = mode + " • " + catalog.tradeCount() + " of " + catalog.slots().size() + " slots";
+            action(player, view, 49, Material.COMPARATOR, "Trades per list", detail, "quota",
+                    p -> countForm(p, view, null, currentPage, visible, false));
+            action(player, view, 50, Material.HOPPER, "Combined pool", detail, "combined",
+                    p -> countForm(p, view, null, currentPage, visible, true));
+            if (!MerchantDefaults.missing(directory()).isEmpty())
+                action(player, view, 46, Material.CHEST, "Add missing defaults", "Keep all existing stock files.", "defaults",
+                        p -> defaultsForm(p, view));
             action(player, view, 47, Material.WRITABLE_BOOK, "Create stock list", null, "create-list", p ->
                     form(p, view, "Create stock list", null, List.of(input("name", "List ID", "", 48)), (editor, response) -> {
                         String name = value(response, "name");
@@ -296,7 +441,23 @@ final class StockEditor implements Listener {
                         show(editor, name, 1);
                     }));
         }
-        open(player, view);
+        return view;
+    }
+
+    private ItemStack offerIcon(Settings.FileConfig file, String offer, boolean browse) {
+        String node = "offers." + offer + ".";
+        var item = MerchantStock.item(file, node);
+        var row = file.yaml().getConfigurationSection("offers." + offer);
+        int quantity = row.getInt("quantity", 1);
+        item.setAmount(quantity);
+        boolean enabled = row.getBoolean("enabled", true);
+        var money = plugin.settings().money();
+        var price = row.contains("price") ? money.component(file.money(node + "price", "0", money)) : text("Unset");
+        return Merchants.button(item, text(offer, NamedTextColor.GOLD), List.of(
+                text(enabled ? "Enabled" : "Disabled", enabled ? NamedTextColor.GREEN : NamedTextColor.RED),
+                text("Price: ", NamedTextColor.GRAY).append(price),
+                text("Bundle: " + quantity + " • Stock: " + row.getInt("stock", quantity), NamedTextColor.GRAY),
+                text(browse ? "Click to edit" : "Use the controls below", NamedTextColor.GRAY)));
     }
 
     private void listActions(Player player, EditorView view, String list, int page, boolean enabled) {
@@ -337,12 +498,8 @@ final class StockEditor implements Listener {
         String quantity = row.getString("quantity", "1");
         String stock = row.getString("stock", quantity);
         boolean enabled = row.getBoolean("enabled", true);
-        Money money = plugin.settings().money();
-        var priceLabel = price.isEmpty() ? text("Unset") : money.component(money.parse(price));
         var view = view(27, "Offer: " + offer);
-        view.inventory.setItem(4, Merchants.button(new ItemStack(Material.PAPER), text(offer), List.of(
-                text("List: " + list), text(enabled ? "Enabled" : "Disabled"),
-                text("Price: ").append(priceLabel), text("Quantity: " + quantity), text("Stock: " + stock))));
+        view.inventory.setItem(4, offerIcon(new Settings.FileConfig(file(list), yaml), offer, false));
         action(player, view, 10, Material.GOLD_INGOT, "Edit price", null, "price", p ->
                 form(p, view, "Edit price", "Enter a silver amount or denominations such as 2s 50c.",
                         List.of(input("price", "Price", price, 96)), (editor, response) -> {

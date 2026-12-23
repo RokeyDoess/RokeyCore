@@ -3,7 +3,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>io.github.rokeydoess</groupId>
   <artifactId>rokeycore</artifactId>
-  <version>0.1.1</version>
+  <version>0.1.2-rc.1</version>
   <name>RokeyCore</name>
   <description>Modular economy and survival utilities for Paper.</description>
   <url>https://github.com/RokeyDoess/RokeyCore</url>

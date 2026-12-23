@@ -1,0 +1,23 @@
+# Price per bundle in silver. Stock is the total number of individual items.
+enabled: true
+offers:
+  leather_helmet: {material: LEATHER_HELMET, quantity: 1, price: '10.00', stock: 4}
+  leather_chestplate: {material: LEATHER_CHESTPLATE, quantity: 1, price: '16.00', stock: 4}
+  leather_leggings: {material: LEATHER_LEGGINGS, quantity: 1, price: '14.00', stock: 4}
+  leather_boots: {material: LEATHER_BOOTS, quantity: 1, price: '8.00', stock: 4}
+  copper_helmet: {material: COPPER_HELMET, quantity: 1, price: '20.00', stock: 4}
+  copper_chestplate: {material: COPPER_CHESTPLATE, quantity: 1, price: '32.00', stock: 4}
+  copper_leggings: {material: COPPER_LEGGINGS, quantity: 1, price: '28.00', stock: 4}
+  copper_boots: {material: COPPER_BOOTS, quantity: 1, price: '16.00', stock: 4}
+  chainmail_helmet: {material: CHAINMAIL_HELMET, quantity: 1, price: '30.00', stock: 3}
+  chainmail_chestplate: {material: CHAINMAIL_CHESTPLATE, quantity: 1, price: '48.00', stock: 3}
+  chainmail_leggings: {material: CHAINMAIL_LEGGINGS, quantity: 1, price: '42.00', stock: 3}
+  chainmail_boots: {material: CHAINMAIL_BOOTS, quantity: 1, price: '24.00', stock: 3}
+  iron_helmet: {material: IRON_HELMET, quantity: 1, price: '46.00', stock: 3}
+  iron_chestplate: {material: IRON_CHESTPLATE, quantity: 1, price: '74.00', stock: 3}
+  iron_leggings: {material: IRON_LEGGINGS, quantity: 1, price: '65.00', stock: 3}
+  iron_boots: {material: IRON_BOOTS, quantity: 1, price: '37.00', stock: 3}
+  golden_helmet: {material: GOLDEN_HELMET, quantity: 1, price: '58.00', stock: 3}
+  golden_chestplate: {material: GOLDEN_CHESTPLATE, quantity: 1, price: '92.00', stock: 3}
+  golden_leggings: {material: GOLDEN_LEGGINGS, quantity: 1, price: '81.00', stock: 3}
+  golden_boots: {material: GOLDEN_BOOTS, quantity: 1, price: '46.00', stock: 3}

@@ -55,7 +55,7 @@ final class CommandRouter {
         result.put("tpcancel", new Definition("travel", false, true, "", List.of(), List.of()));
         result.put("tptoggle", new Definition("requests", false, true, "", List.of(), List.of()));
         result.put("merchant", new Definition("merchant", true, false, "<subcommand>", List.of("merchants"),
-                List.of("editor", "preview", "inspect", "refresh", "restock", "reload", "validate")));
+                List.of("editor", "preview", "prices", "inspect", "refresh", "restock", "reload", "validate")));
         result.put("spawnprotection", new Definition("protection", true, false, "<subcommand>", List.of(),
                 List.of("status", "visualize", "reload")));
         return java.util.Collections.unmodifiableMap(result);
@@ -287,6 +287,12 @@ final class CommandRouter {
 
     private void merchant(CommandSender sender, String child, String[] args) throws Exception {
         switch (child) {
+            case "prices" -> {
+                length(args, 0, 0, "/merchant prices");
+                if (!plugin.getServer().getPluginManager().isPluginEnabled("QuickShop-Hikari"))
+                    throw new IllegalArgumentException("QuickShop-Hikari is required for a price export.");
+                QuickShopBridge.exportPrices(plugin, sender);
+            }
             case "editor" -> plugin.stockEditor().command(player(sender), args);
             case "preview" -> {
                 length(args, 0, 1, "/merchant preview [list]");

@@ -9,7 +9,7 @@ Paper creates these files under `plugins/RokeyCore/` at first boot. Keep copies 
 | `economy.yml` → `currency` | `singular` and `plural` set Vault names, both defaulting to silver. `show-zero: false` hides empty denominations. Each of `gold`, `silver`, and `copper` has an ASCII `abbreviation` and a Minecraft named or hex `color`. Defaults are `g` gold, `s` gray, and `c` copper. |
 | `economy.yml` → `leaderboard.hidden-accounts` | Defaults to `[tax]` to hide QuickShop's default tax account, including a virtual `[tax]` account. List other account names or UUIDs to hide from `/baltop`. Use `[]` to show all accounts. |
 | `teleportation.yml` | `spawn` and `player` each have `enabled`, `cost`, `warmup-seconds`, `cooldown-seconds`, `cancel-on-move`, `cancel-on-damage`, `cross-dimension`, and `safe-destination`. Defaults are free, warmups of 2 and 3 seconds, cooldowns of 15 and 30 seconds, with the flags enabled. `player.here-cost` separately prices reverse requests. `player.request-expiration-seconds: 60` and `player.request-interval-seconds: 5` limit requests. |
-| `merchants.yml` | `selection: combined` draws `offer-count: 3` distinct offers. Use `selection: quotas` with a `quotas` map keyed by stock list identifier. `price-swing-percent: 0` permits up to 100 percent. `refresh-minutes: 0` disables refresh. `inventory.size: 27`, configurable `title`, `header`, `decoration`, and `offer-slots`. Slots are zero-based and must be below the header row. |
+| `merchants.yml` | `selection: quotas` draws distinct offers per list. `combined` draws `offer-count` from one pool. `price-swing-percent` accepts 0–100. `refresh-minutes: 0` disables automatic refresh. Configure `inventory.size`, `title`, `header`, `decoration`, and optional zero-based `offer-slots` below the header row. |
 | `spawn-protection.yml` | `radius: 32` and `shape: circle` or `square`. `hostile-spawning`, `hostile-targeting`, `hostile-damage`, `pvp`, `indirect-pvp`, `explosion-blocks`, and `explosion-entities` are independently enabled. `allowed-hostile-spawn-reasons` accepts Bukkit spawn reason names, for example `SPAWNER` and `SPAWNER_EGG`. |
 | `commands.yml` | Each command accepts `enabled`, `aliases` as a list, and `subcommands` as a map of action names to booleans. Use `aliases: []` to remove all aliases. `/rokeycore reload` remains available for recovery. Use keys such as `merchant.subcommands.editor-delete-list: false` to disable an editor action. |
 | `messages.yml` | `normal`, `accent`, and `error` default to gray, dark gray, and red. The accent colors `/baltop` account names and short notifications. The leaderboard title and ranks are white, with gold for first place. Monetary amounts use their denomination colors. The optional MiniMessage `prefix` defaults to empty and the previous built-in `[RokeyCore]` prefix is retired on upgrade. Other MiniMessage keys include `merchant-header`, `merchant-instructions`, `merchant-sold-out`, and `merchant-preview-title`. Optional `error-template` accepts `<detail>`. `notify-online-recipient` defaults to true and `notify-offline-recipient` defaults to false. |
@@ -19,6 +19,18 @@ The canonical spawn location is in `data/spawn.yml` and stores world UUID, world
 Spawn protection covers the full height of the configured world. Combat and explosion rules apply to the affected location, including projectiles and explosions that cross the boundary. For potion effects, protections apply to harmful splash and lingering effects when the player source is known. Survival damage, ordinary building, containers, redstone, passive spawns, and wandering trader spawns continue under normal rules.
 
 ## Stock lists
+
+A new trader draws 22–26 offers from 330 ordinary items. Each list is shuffled independently and sampled without replacement. The bundled prices are estimates in silver per bundle. Check them against your economy before opening the shop to players.
+
+| List | Items | Trades per merchant |
+|---|---:|---:|
+| `junk` | 56 | 10 |
+| `building_blocks` | 182 | 8 |
+| `tools` | 36 | 0–2 |
+| `armor` | 20 | 0–2 |
+| `food` | 36 | 4 |
+
+On upgrade, the unchanged three-offer demo switches to these defaults and keeps the original `general.yml` without a quota. Customized setups keep their existing files. Choose **Add missing defaults** in `/merchant editor` to install only missing lists. Combined mode includes them immediately. Choose **Trades per list** to set separate counts.
 
 Every file in `stock-lists/` contains a single list. Use lowercase IDs made of letters, numbers, underscores, and hyphens. Each offer key is unique inside its list. These prices are illustrative.
 
@@ -46,9 +58,16 @@ Merchants retain generated offers, prices, and stock by entity UUID. Right-click
 
 Open `/merchant editor` to browse stock lists. Click a list, then an offer, to open its editing controls. Use the inventory buttons to edit values, preview stock, and manage lists and offers. Hold an item before opening the editor to add a new offer or replace its item. New lists, added offers, and duplicates start disabled.
 
+Choose **Trades per list** to edit the counts on the current page together, or **Trades per merchant** inside a list. For example, `/merchant editor quota junk 10` activates per-list selection and draws ten distinct junk offers. Enter `0-2` in a count field or use `/merchant editor quota tools 0-2` to give each trader an equal chance of zero, one, or two tools. Each list rolls independently on generation or refresh. In `merchants.yml`, use `tools: '0-2'` under `quotas`. A fixed zero excludes the list. Disabling a list pauses its quota. At least one enabled list must have a positive maximum. If every minimum is zero, a trader can roll no offers. **Combined pool** draws one total across all enabled lists, retaining the individual counts for later.
+
+The editor sizes the inventory to fit the sum of all active maximums, up to 45 trades plus the header. If you use custom slots, the editor keeps them unless you check **Replace custom slots with automatic layout**. Preview a sample from the editor, then use `/merchant refresh` while targeting an existing trader to apply the new selection to it. A single-list preview samples that list even if it is excluded from the live roll.
+
 | Editor action | Arguments |
 |---|---|
 | `browse` | `[list] [page]`. Use `-` to page through lists. |
+| `quota` | `<list> <count>` or `<list> <min-max>` |
+| `combined` | `<total>` |
+| `defaults` | Confirm in the dialog. |
 | `create-list` | `<list>` |
 | `rename-list` | `<old> <new>` |
 | `enable-list` | `<list> <true\|false>` |

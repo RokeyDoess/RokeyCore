@@ -15,6 +15,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.WanderingTrader;
@@ -44,6 +45,7 @@ final class Merchants implements Listener {
         final Generated generation;
         final UUID player;
         final boolean preview;
+        Runnable back;
         private Inventory inventory;
 
         View(Generated generation, UUID player, boolean preview) {
@@ -71,7 +73,7 @@ final class Merchants implements Listener {
             if (generated == null || (minutes > 0 && generated.updated + minutes * 60_000L <= System.currentTimeMillis()
                     && !hasPending(generated.merchant))) generated = refresh(trader);
             trader.getPersistentDataContainer().set(tracked, org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
-            open(player, generated, false);
+            open(player, generated, false, null);
         } catch (RuntimeException e) { plugin.report(player, e); }
     }
 
@@ -144,10 +146,11 @@ final class Merchants implements Listener {
         redraw(id);
     }
 
-    private void open(Player player, Generated merchant, boolean preview) {
+    private void open(Player player, Generated merchant, boolean preview, Runnable back) {
         var settings = plugin.settings().stock();
         int size = Math.max(settings.size(), merchant.offers.stream().mapToInt(o -> (o.slot() / 9 + 1) * 9).max().orElse(9));
         var view = new View(merchant, player.getUniqueId(), preview);
+        view.back = back;
         view.inventory = plugin.getServer().createInventory(view, size,
                 preview ? plugin.message("merchant-preview-title", "<dark_aqua>Merchant Preview") : settings.title());
         render(view, merchant, player);
@@ -155,18 +158,27 @@ final class Merchants implements Listener {
     }
 
     void preview(Player player, String list) {
+        preview(player, list, null);
+    }
+
+    void preview(Player player, String list, Runnable back) {
         open(player, new Generated(null, UUID.randomUUID(), System.currentTimeMillis(),
-                plugin.settings().stock().draw(list, ThreadLocalRandom.current())), true);
+                plugin.settings().stock().draw(list, ThreadLocalRandom.current())), true, back);
     }
 
     private void render(View view, Generated merchant, Player player) {
         var style = plugin.settings().stock();
         Money money = plugin.settings().money();
         for (int slot = 0; slot < 9; slot++) view.inventory.setItem(slot, button(new ItemStack(style.decoration()), text(" "), List.of()));
+        if (view.back != null)
+            view.inventory.setItem(0, button(new ItemStack(Material.ARROW), text("Back to editor"), List.of()));
         view.inventory.setItem(4, button(new ItemStack(style.header()),
                 plugin.message("merchant-header", "<gold>Your balance"), List.of(
                         money.component(plugin.ledger().balance(player.getUniqueId())),
-                        plugin.message("merchant-instructions", "<gray>Click an offer to purchase it."))));
+                        view.preview ? text("Preview only", NamedTextColor.GRAY) : plugin.message("merchant-instructions", "<gray>Click an offer to purchase it."))));
+        if (merchant.offers.isEmpty())
+            view.inventory.setItem(13, button(new ItemStack(Material.BARRIER),
+                    text("No offers this time", NamedTextColor.GRAY), List.of()));
         for (var offer : merchant.offers) {
             var item = offer.item().clone();
             var lore = new ArrayList<Component>();
@@ -176,7 +188,7 @@ final class Merchants implements Listener {
             lore.add(text("Stock: " + offer.remaining(), NamedTextColor.GRAY));
             int bundles = offer.bundles(true);
             if (bundles == 0) lore.add(plugin.message("merchant-sold-out", "<red>Sold out"));
-            else {
+            else if (!view.preview) {
                 lore.add(text("Left click: " + offer.bundle(), NamedTextColor.GRAY));
                 lore.add(text("Shift-left click: " + (bundles * offer.bundle()) + " for ", NamedTextColor.GRAY)
                         .append(money.component(offer.price() * bundles)));
@@ -199,6 +211,13 @@ final class Merchants implements Listener {
     void click(InventoryClickEvent event) {
         if (!(event.getView().getTopInventory().getHolder() instanceof View view)) return;
         event.setCancelled(true);
+        if (view.preview && view.back != null && event.getRawSlot() == 0 && event.getClick() == ClickType.LEFT
+                && event.getWhoClicked() instanceof Player editor && view.player.equals(editor.getUniqueId())) {
+            plugin.getServer().getScheduler().runTask(plugin, () -> {
+                if (editor.isOnline() && !editor.isDead() && editor.getOpenInventory().getTopInventory() == view.inventory
+                        && plugin.commands().editorAvailable(editor, "browse")) view.back.run();
+            });
+        }
         if (view.preview || !(event.getWhoClicked() instanceof Player player)
                 || !view.player.equals(player.getUniqueId())
                 || (event.getClick() != ClickType.LEFT && event.getClick() != ClickType.SHIFT_LEFT)

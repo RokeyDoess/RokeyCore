@@ -54,6 +54,7 @@ public final class RokeyCore extends JavaPlugin implements Listener {
 
     @Override public void onEnable() {
         try {
+            MerchantDefaults.prepare(root());
             settings = Settings.load(this, true);
             spawn = SpawnPoint.load(spawnPath());
             if (settings.economy()) requireVault();

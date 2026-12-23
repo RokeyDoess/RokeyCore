@@ -41,6 +41,8 @@ Known offline names and UUIDs work for existing accounts. Authorized `give` and 
 - `/rokeycore pending` and `resolve <id> <delivered|refund>` review interrupted payments.
 - `/rokeycore importspawn [group] [dry-run|apply]` and `importtrades [list] [dry-run|apply]` discover the original plugin data automatically. With no list specified, `importtrades` scans the entire trade folder.
 
+Use `/merchant prices` as an admin with QuickShop-Hikari using RokeyCore through Vault. The command writes `plugins/RokeyCore/exports/shop-prices-<uuid>.csv` with material, quantity, and price per bundle in silver. It excludes buying, unlimited, frozen, free, and custom item listings and includes no owner or location data. It does not change prices. The permission is `rokeycore.command.merchant.prices`.
+
 Stock editor actions additionally check `rokeycore.command.merchant.editor.<action>`, default Admin. See the [action list](configuration.md#in-game-stock-editor).
 
 ## Teleport exemptions

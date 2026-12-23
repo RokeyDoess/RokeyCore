@@ -1,14 +1,20 @@
 schema-version: 1
-# combined or quotas. Offers are selected without replacement.
-selection: combined
-offer-count: 3
-quotas: {}
+# quotas draws independently from each list. combined draws offer-count from one pool.
+selection: quotas
+offer-count: 26
+# Use a count or an inclusive range per list. Zero excludes a list.
+quotas:
+  junk: 10
+  building_blocks: 8
+  tools: '0-2'
+  armor: '0-2'
+  food: 4
 price-swing-percent: 0
 # Refresh on next interaction after this interval. Zero disables automatic refresh.
 refresh-minutes: 0
 inventory:
-  size: 27
+  # The first row is the header. Without offer-slots, the editor can expand to 54 slots.
+  size: 36
   title: '<dark_green>Wandering Merchant'
   header: SUNFLOWER
   decoration: GRAY_STAINED_GLASS_PANE
-  offer-slots: [10, 12, 14, 16, 19, 21, 23, 25]

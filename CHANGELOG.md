@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2-rc.1
+
+- Expand the wandering merchant defaults to 330 items across junk, building blocks, tools, armor, and food. The default roll contains 22–26 trades. Prices are provisional.
+- Set fixed counts or inclusive ranges per list in `/merchant editor`, switch to a combined pool, or preview offers and return to the same page. Offer icons show bundle prices and stock.
+- Preserve custom catalogs and offer an in-game option to add missing lists. Upgrade the untouched starter catalog automatically.
+- Export anonymous QuickShop-Hikari sell prices with `/merchant prices` to help tune merchant prices.
+
 ## 0.1.1
 
 - Apply the colors in `economy.yml` to QuickShop-Hikari sign prices when QuickShop uses RokeyCore through Vault. Preserve the sign layout and stack labels.

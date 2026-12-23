@@ -6,6 +6,7 @@ import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -32,7 +33,26 @@ final class MerchantStock {
         return Math.min(remaining / quantity, bulk ? maxStack / quantity : 1);
     }
 
-    record Catalog(Map<String, StockList> lists, boolean quotasMode, int count, Map<String, Integer> quotas,
+    record TradeCount(int min, int max) {
+        static final TradeCount NONE = new TradeCount(0, 0);
+
+        static TradeCount parse(String value) {
+            String input = value.trim();
+            if (input.matches("[0-9]{1,2}(-[0-9]{1,2})?")) {
+                String[] parts = input.split("-");
+                int min = Integer.parseInt(parts[0]);
+                int max = parts.length == 1 ? min : Integer.parseInt(parts[1]);
+                if (min <= max && max <= 45) return new TradeCount(min, max);
+            }
+            throw new IllegalArgumentException("Enter a count or ascending range from 0 to 45, such as 10 or 0-2.");
+        }
+
+        int roll(Random random) { return min == max ? min : random.nextInt(min, max + 1); }
+        Object setting() { return min == max ? Integer.valueOf(min) : toString(); }
+        @Override public String toString() { return min == max ? Integer.toString(min) : min + "-" + max; }
+    }
+
+    record Catalog(Map<String, StockList> lists, boolean quotasMode, int count, Map<String, TradeCount> quotas,
                    BigDecimal swing, int refreshMinutes, int size, Component title, Material header,
                    Material decoration, List<Integer> slots) {
         Catalog withLists(Map<String, StockList> replacements) {
@@ -40,43 +60,59 @@ final class MerchantStock {
                     decoration, slots);
         }
 
+        TradeCount tradeCount() {
+            if (!quotasMode) return new TradeCount(count, count);
+            int min = 0, max = 0;
+            for (var entry : quotas.entrySet()) {
+                var list = lists.get(entry.getKey());
+                if (list == null)
+                    throw new IllegalArgumentException("Clear the trade count for " + entry.getKey() + " before renaming or deleting it.");
+                if (!list.enabled) continue;
+                if (entry.getValue().max > list.entries.size())
+                    throw new IllegalArgumentException(entry.getKey() + " has only " + list.entries.size()
+                            + " enabled offers. Reduce its trade count first.");
+                min += entry.getValue().min;
+                max += entry.getValue().max;
+            }
+            return new TradeCount(min, max);
+        }
+
         void validate(boolean enabled, boolean economy) {
             if (!enabled) return;
             if (!economy) throw new IllegalArgumentException("The wandering merchants module requires RokeyCore economy.");
-            if (quotasMode) {
-                int selected = 0;
-                for (var entry : quotas.entrySet()) {
-                    var list = lists.get(entry.getKey());
-                    if (list == null || !list.enabled || entry.getValue() > list.entries.size())
-                        throw new IllegalArgumentException("merchants.yml quotas." + entry.getKey() + " exceeds enabled stock.");
-                    selected += entry.getValue();
-                }
-                if (selected == 0 || selected > slots.size())
-                    throw new IllegalArgumentException("merchants.yml quotas must select between 1 and " + slots.size() + " offers.");
-            } else {
-                int available = lists.values().stream().filter(StockList::enabled).mapToInt(l -> l.entries.size()).sum();
-                if (count > available || count > slots.size())
-                    throw new IllegalArgumentException("merchants.yml offer-count exceeds enabled stock or inventory capacity.");
-            }
+            int selected = tradeCount().max;
+            if (selected < 1) throw new IllegalArgumentException("Choose at least one trade from an enabled list.");
+            if (selected > slots.size())
+                throw new IllegalArgumentException("Selected " + selected + " trades for " + slots.size() + " slots. Reduce the counts or expand the layout.");
+            if (!quotasMode && count > lists.values().stream().filter(StockList::enabled).mapToInt(l -> l.entries.size()).sum())
+                throw new IllegalArgumentException("merchants.yml offer-count exceeds enabled stock.");
             for (StockList list : lists.values()) {
                 for (Definition definition : list.entries) bounds(definition.price, swing);
             }
         }
 
-        List<Offer> draw(String singleList, Random random) {
+        List<Definition> select(String singleList, Random random) {
             var definitions = new ArrayList<Definition>();
             if (singleList != null) {
                 var list = lists.get(singleList);
                 if (list == null || list.entries.isEmpty()) throw new IllegalArgumentException("Stock list has no enabled offers.");
-                addRandom(definitions, list.entries, Math.min(list.entries.size(), slots.size()), random);
+                var quota = quotasMode ? quotas.get(singleList) : null;
+                int limit = quota == null ? slots.size() : quota.roll(random);
+                addRandom(definitions, list.entries, Math.min(list.entries.size(), Math.min(limit, slots.size())), random);
             } else if (quotasMode) {
-                for (var entry : quotas.entrySet())
-                    addRandom(definitions, lists.get(entry.getKey()).entries, entry.getValue(), random);
-                java.util.Collections.shuffle(definitions, random);
+                for (var entry : quotas.entrySet()) {
+                    var list = lists.get(entry.getKey());
+                    if (list.enabled) addRandom(definitions, list.entries, entry.getValue().roll(random), random);
+                }
             } else {
                 var combined = lists.values().stream().filter(StockList::enabled).flatMap(l -> l.entries.stream()).toList();
                 addRandom(definitions, combined, count, random);
             }
+            return definitions;
+        }
+
+        List<Offer> draw(String singleList, Random random) {
+            var definitions = select(singleList, random);
             List<Offer> result = new ArrayList<>();
             for (int i = 0; i < definitions.size(); i++) {
                 Definition choice = definitions.get(i);
@@ -90,6 +126,7 @@ final class MerchantStock {
     }
 
     private static void addRandom(List<Definition> into, List<Definition> pool, int count, Random random) {
+        if (count == 0) return;
         var shuffled = new ArrayList<>(pool);
         java.util.Collections.shuffle(shuffled, random);
         into.addAll(shuffled.subList(0, count));
@@ -106,14 +143,33 @@ final class MerchantStock {
 
     static Catalog load(Path directory, Settings.FileConfig settings, Money money, boolean enabled, boolean economy)
             throws IOException, InvalidConfigurationException {
+        var lists = new LinkedHashMap<String, StockList>();
+        try (var paths = Files.list(directory)) {
+            for (Path file : paths.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".yml")).sorted().toList()) {
+                String filename = file.getFileName().toString();
+                String id = identifier(filename.substring(0, filename.length() - 4));
+                lists.put(id, parse(file, id, Settings.yaml(file), money));
+            }
+        }
+        var result = configure(lists, settings);
+        result.validate(enabled, economy);
+        return result;
+    }
+
+    static Catalog configure(Map<String, StockList> lists, Settings.FileConfig settings) {
         String selection = settings.string("selection", "combined");
         if (!Set.of("combined", "quotas").contains(selection)) throw settings.bad("selection", "Use combined or quotas.");
         int count = settings.integer("offer-count", 3, 1, 54);
-        var quotas = new LinkedHashMap<String, Integer>();
+        var quotas = new LinkedHashMap<String, TradeCount>();
         ConfigurationSection quota = settings.yaml().getConfigurationSection("quotas");
         if (quota != null) for (String id : quota.getKeys(false)) {
             identifier(id);
-            quotas.put(id, settings.integer("quotas." + id, 1, 1, 54));
+            try {
+                var range = TradeCount.parse(quota.getString(id, ""));
+                if (range.max > 0) quotas.put(id, range);
+            } catch (IllegalArgumentException e) {
+                throw settings.bad("quotas." + id, e.getMessage());
+            }
         }
         BigDecimal swing;
         try {
@@ -136,21 +192,11 @@ final class MerchantStock {
                 slots.add(slot);
             }
         } else throw settings.bad("inventory.offer-slots", "Expected a list of slots.");
-        var lists = new LinkedHashMap<String, StockList>();
-        try (var paths = Files.list(directory)) {
-            for (Path file : paths.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".yml")).sorted().toList()) {
-                String filename = file.getFileName().toString();
-                String id = identifier(filename.substring(0, filename.length() - 4));
-                lists.put(id, parse(file, id, Settings.yaml(file), money));
-            }
-        }
-        var result = new Catalog(Map.copyOf(lists), selection.equals("quotas"), count, Map.copyOf(quotas), swing,
+        return new Catalog(Map.copyOf(lists), selection.equals("quotas"), count, Collections.unmodifiableMap(quotas), swing,
                 settings.integer("refresh-minutes", 0, 0, 525600), size,
                 MiniMessage.miniMessage().deserialize(settings.string("inventory.title", "<dark_green>Wandering Merchant")),
                 settings.material("inventory.header", "SUNFLOWER"),
                 settings.material("inventory.decoration", "GRAY_STAINED_GLASS_PANE"), List.copyOf(slots));
-        result.validate(enabled, economy);
-        return result;
     }
 
     static StockList parse(Path file, String id, YamlConfiguration yaml, Money money) {
@@ -160,17 +206,7 @@ final class MerchantStock {
         if (entries != null) for (String key : entries.getKeys(false)) {
             identifier(key);
             String node = "offers." + key + ".";
-            Object serialized = yaml.get(node + "item");
-            ItemStack item;
-            if (serialized instanceof ItemStack stack) item = stack.clone();
-            else if (serialized instanceof String blob) {
-                try { item = ItemStack.deserializeBytes(java.util.Base64.getDecoder().decode(blob)); }
-                catch (RuntimeException e) { throw config.bad(node + "item", "Invalid serialized item."); }
-            } else if (serialized == null) {
-                item = new ItemStack(config.material(node + "material", ""));
-            } else throw config.bad(node + "item", "Expected an item or base64 item data.");
-            if (item.isEmpty() || item.getType().isAir()) throw config.bad(node + "item", "Empty stock item.");
-            item.setAmount(1);
+            ItemStack item = item(config, node);
             int quantity = config.integer(node + "quantity", 1, 1, item.getMaxStackSize());
             int stock = config.integer(node + "stock", quantity, quantity, 1_000_000);
             if (stock % quantity != 0) throw config.bad(node + "stock", "Stock must be a multiple of bundle quantity.");
@@ -182,6 +218,22 @@ final class MerchantStock {
             if (enabled) result.add(new Definition(id + "/" + key, name, item, quantity, price, stock));
         }
         return new StockList(config.flag("enabled", true), List.copyOf(result));
+    }
+
+    static ItemStack item(Settings.FileConfig config, String node) {
+        var yaml = config.yaml();
+        Object serialized = yaml.get(node + "item");
+        ItemStack item;
+        if (serialized instanceof ItemStack stack) item = stack.clone();
+        else if (serialized instanceof String blob) {
+            try { item = ItemStack.deserializeBytes(java.util.Base64.getDecoder().decode(blob)); }
+            catch (RuntimeException e) { throw config.bad(node + "item", "Invalid serialized item."); }
+        } else if (serialized == null) {
+            item = new ItemStack(config.material(node + "material", ""));
+        } else throw config.bad(node + "item", "Expected an item or base64 item data.");
+        if (item.isEmpty() || item.getType().isAir()) throw config.bad(node + "item", "Empty stock item.");
+        item.setAmount(1);
+        return item;
     }
 
     static String identifier(String key) {

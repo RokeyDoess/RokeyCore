@@ -7,6 +7,10 @@ import com.ghostchu.quickshop.api.event.economy.ShopEnhancedTaxEvent;
 import com.ghostchu.quickshop.api.event.economy.ShopPurchaseEvent;
 import com.ghostchu.quickshop.api.obj.QUser;
 import com.ghostchu.quickshop.api.shop.tax.TaxRates;
+import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.UUID;
@@ -14,6 +18,7 @@ import java.util.logging.Level;
 import java.util.regex.Pattern;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.command.CommandSender;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -29,6 +34,32 @@ final class QuickShopBridge implements Listener {
         var provider = api.getEconomyManager().provider();
         return provider != null && "BuiltIn-Vault".equals(provider.name())
                 && "RokeyCore".equals(provider.providerName());
+    }
+
+    // Snapshot the API on the server thread. No block lookups, inventory access or player data.
+    static void exportPrices(RokeyCore plugin, CommandSender sender) {
+        var api = QuickShopAPI.getInstance();
+        if (!usesRokeyCore(api))
+            throw new IllegalArgumentException("QuickShop must use RokeyCore through Vault to export silver prices.");
+        var prices = new ArrayList<String>();
+        for (var shop : api.getShopManager().getAllShops()) {
+            if (!shop.isSelling() || shop.isUnlimited() || shop.isFrozen()) continue;
+            var item = shop.getItem();
+            double price = shop.getPrice();
+            int quantity = shop.getShopStackingAmount();
+            if (item.isEmpty() || item.hasItemMeta() || !Double.isFinite(price) || price <= 0 || quantity < 1) continue;
+            prices.add(item.getType().name() + "," + quantity + "," + BigDecimal.valueOf(price).stripTrailingZeros().toPlainString());
+        }
+        if (prices.isEmpty()) throw new IllegalArgumentException("No eligible player sell shops found.");
+        var directory = plugin.root().resolve("exports");
+        plugin.background(sender, () -> {
+            Files.createDirectories(directory);
+            var file = directory.resolve("shop-prices-" + UUID.randomUUID() + ".csv");
+            prices.sort(String::compareTo);
+            Files.writeString(file, "material,quantity,price_silver\n" + String.join("\n", prices) + "\n",
+                    StandardOpenOption.CREATE_NEW);
+            return "Exported " + prices.size() + " player sell prices to exports/" + file.getFileName();
+        });
     }
 
     // RETRIEVE covers both localized and shared signs, before the shared lines reach POST.

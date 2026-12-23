@@ -1,0 +1,39 @@
+# Price per bundle in silver. Stock is the total number of individual items.
+enabled: true
+offers:
+  carrot: {material: CARROT, quantity: 8, price: '4.00', stock: 64}
+  potato: {material: POTATO, quantity: 8, price: '4.00', stock: 64}
+  beetroot: {material: BEETROOT, quantity: 8, price: '4.00', stock: 64}
+  wheat: {material: WHEAT, quantity: 8, price: '4.00', stock: 64}
+  apple: {material: APPLE, quantity: 8, price: '4.00', stock: 64}
+  melon_slice: {material: MELON_SLICE, quantity: 8, price: '3.00', stock: 64}
+  sweet_berries: {material: SWEET_BERRIES, quantity: 8, price: '3.00', stock: 64}
+  glow_berries: {material: GLOW_BERRIES, quantity: 8, price: '3.00', stock: 64}
+  cookie: {material: COOKIE, quantity: 8, price: '3.00', stock: 64}
+  dried_kelp: {material: DRIED_KELP, quantity: 8, price: '5.00', stock: 64}
+  bread: {material: BREAD, quantity: 8, price: '5.00', stock: 64}
+  baked_potato: {material: BAKED_POTATO, quantity: 8, price: '5.00', stock: 64}
+  beef: {material: BEEF, quantity: 8, price: '6.00', stock: 48}
+  porkchop: {material: PORKCHOP, quantity: 8, price: '6.00', stock: 48}
+  chicken: {material: CHICKEN, quantity: 8, price: '6.00', stock: 48}
+  mutton: {material: MUTTON, quantity: 8, price: '6.00', stock: 48}
+  cod: {material: COD, quantity: 8, price: '6.00', stock: 48}
+  salmon: {material: SALMON, quantity: 8, price: '6.00', stock: 48}
+  rabbit: {material: RABBIT, quantity: 8, price: '6.00', stock: 48}
+  cooked_chicken: {material: COOKED_CHICKEN, quantity: 8, price: '9.00', stock: 48}
+  cooked_mutton: {material: COOKED_MUTTON, quantity: 8, price: '9.00', stock: 48}
+  cooked_cod: {material: COOKED_COD, quantity: 8, price: '9.00', stock: 48}
+  cooked_salmon: {material: COOKED_SALMON, quantity: 8, price: '9.00', stock: 48}
+  cooked_rabbit: {material: COOKED_RABBIT, quantity: 8, price: '9.00', stock: 48}
+  cooked_beef: {material: COOKED_BEEF, quantity: 8, price: '12.00', stock: 48}
+  cooked_porkchop: {material: COOKED_PORKCHOP, quantity: 8, price: '12.00', stock: 48}
+  pumpkin_pie: {material: PUMPKIN_PIE, quantity: 4, price: '8.00', stock: 24}
+  honey_bottle: {material: HONEY_BOTTLE, quantity: 4, price: '8.00', stock: 24}
+  golden_carrot: {material: GOLDEN_CARROT, quantity: 4, price: '14.00', stock: 24}
+  mushroom_stew: {material: MUSHROOM_STEW, quantity: 1, price: '3.00', stock: 6}
+  beetroot_soup: {material: BEETROOT_SOUP, quantity: 1, price: '3.00', stock: 6}
+  rabbit_stew: {material: RABBIT_STEW, quantity: 1, price: '6.00', stock: 6}
+  cake: {material: CAKE, quantity: 1, price: '10.00', stock: 4}
+  egg: {material: EGG, quantity: 4, price: '4.00', stock: 24}
+  pumpkin: {material: PUMPKIN, quantity: 4, price: '4.00', stock: 24}
+  melon: {material: MELON, quantity: 4, price: '4.00', stock: 24}
